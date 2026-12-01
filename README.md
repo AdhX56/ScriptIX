@@ -296,4 +296,4 @@ samples/            sample_rules.csv, sample_commands.txt
 
 ## License
 
-All rights reserved. You may read the code, but not use, copy, change or sell it without permission. See `LICENSE`.
+ `LICENSE`.
