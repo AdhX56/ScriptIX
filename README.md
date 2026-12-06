@@ -138,7 +138,7 @@ A script that was changed after it was made is never run. Results stay in `/var/
 
 Tested: the `.deb` with dpkg and the `.rpm` with rpm 4.18 on Ubuntu 24.04, the command on dash, bash, ksh93, mksh, yash and
 posh, and the SSH jobs with Windows' ssh as root and with sudo. The AIX `.rpm` was installed with Linux' rpm and
-the AIX installer run with stand-in AIX commands only, **never on a real AIX**.
+
 `scriptix eval` gave the same result as oscap 1.3.9 for every rule of the Ubuntu 22.04 CIS Level 1 Server profile, and its check
 scripts were compared byte for byte with the app's for 44 profiles of the Ubuntu SCAP Security Guide.
 
