@@ -44,6 +44,15 @@ for t in t*.py; do setsid -w python3 "$t" || echo "FAILED $t"; done
 
 Every file must pass. The suite covers POSIX compliance on `dash` and `bash`, AIX compatibility rules, the runtime (snapshots, rollback, timeouts, signatures, collection) and the package command.
 
+**Import tests.** The importers (CIS PDF layouts, compliance scan reports in PDF, `.nessus` and CSV, the pattern translation) are tested on Windows. Every PDF is built in memory from invented text, so no benchmark or scan report is needed:
+
+```powershell
+dotnet build tests\ScriptIX.ImportTests -c Release
+dotnet tests\ScriptIX.ImportTests\bin\Release\net8.0\ScriptIX.ImportTests.dll
+```
+
+It prints the number of checks and exits with 1 when one fails. `tests-shell/t32_imported_patterns.py` runs the same patterns through `grep -E` under `dash`.
+
 **AIX.** The suite cannot run AIX itself. Before claiming support for an AIX release, follow [tests-aix/AIX_VALIDATION_PLAN.md](../tests-aix/AIX_VALIDATION_PLAN.md) on that release.
 
 ## 3. Release files
@@ -74,7 +83,7 @@ dist\scriptix-cli.exe package --out packages
 2. Update [CHANGELOG.md](../CHANGELOG.md), [docs/CHANGE_REPORT.md](CHANGE_REPORT.md) and [TEST_REPORT.md](../TEST_REPORT.md).
 3. After a change to [GUIDE.md](GUIDE.md), regenerate the in-app guide: `powershell -File docs\make-guide.ps1`.
 4. Run `python tools/make_release_manifest.py`. It fails when two places disagree about the version.
-5. Build, run the full shell suite, build the release files, and install the setup once on a clean machine.
+5. Build, run the import tests and the full shell suite, build the release files, and install the setup once on a clean machine.
 
 ## Continuous integration
 

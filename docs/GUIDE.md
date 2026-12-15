@@ -99,6 +99,7 @@ Pick one. You can also start with the examples in the app and do this later.
 | **Examples** | In the app: **Try the examples** | 7 small rules to learn with. |
 | **SCAP file** | Linux: install `scap-security-guide` (Red Hat, SUSE) or `ssg-debderived` and `ssg-debian` (Debian, Ubuntu). The files are in `/usr/share/xml/scap/ssg/content`, for example `ssg-ubuntu2204-ds.xml`. Or your CIS or DISA download. | Best choice. Most rules are checked automatically. Take the file made for **your** system and version. |
 | **CIS PDF** | Your CIS download | The app reads the commands from the PDF. Many rules need a look by you. The usual choice for AIX. |
+| **Scan report** | A CIS compliance scan from Nessus or Security Center (PDF, `.nessus` or CSV) | Every failed finding becomes a rule. Where the scanner ran one command, the same check is used. Every rule needs a look by you. The `.nessus` or CSV export is more exact than the PDF. |
 | **Your own list** | A text file, one command per line | Section 13. |
 
 ![A CIS AIX benchmark PDF opened on page 1 Rules](images/rules-cis-pdf.png)

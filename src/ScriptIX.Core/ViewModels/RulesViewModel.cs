@@ -408,7 +408,7 @@ public sealed class RulesViewModel : ViewModelBase
     {
         switch (kind)
         {
-            case SourceKind.CisPdf: case SourceKind.Scap: case SourceKind.ScriptixJson: case SourceKind.ScriptixCsv:
+            case SourceKind.CisPdf: case SourceKind.Scap: case SourceKind.ScriptixJson: case SourceKind.ScriptixCsv: case SourceKind.ComplianceReport:
                 return kind;
             case SourceKind.OtherPdf:
             {
@@ -435,7 +435,7 @@ public sealed class RulesViewModel : ViewModelBase
             case SourceKind.Nessus: case SourceKind.Lynis:
                 return S.Dialogs.Confirm($"{name} is {FormatDetector.Describe(kind)}, not a CIS Benchmark.\n\nRead its findings as rules to review? Nothing is ticked and no fix command is invented.") ? kind : null;
             default:
-                S.Dialogs.Message($"ScriptIX does not recognise {name}. It reads CIS Benchmark PDFs, SCAP .xml, ScriptIX rule files (.csv, .json), Nessus (.nessus), Lynis (report.dat), scanner tables (.csv) and other hardening guides (.pdf).");
+                S.Dialogs.Message($"ScriptIX does not recognise {name}. It reads CIS Benchmark PDFs, compliance scan reports (PDF, .nessus, CSV), SCAP .xml, ScriptIX rule files (.csv, .json), Nessus (.nessus), Lynis (report.dat), scanner tables (.csv) and other hardening guides (.pdf).");
                 return null;
         }
     }
@@ -446,6 +446,7 @@ public sealed class RulesViewModel : ViewModelBase
         {
             case SourceKind.CisPdf: return CisPdfImporter.Parse(pdf!, path, ct);
             case SourceKind.OtherPdf: return ScannerImporters.FromOtherPdf(pdf!, path, ct);
+            case SourceKind.ComplianceReport: return ComplianceImporter.FromPdf(pdf!, path, ct);
             case SourceKind.Scap: { using var st = S.Files.OpenRead(path); return XccdfImporter.Load(st, path, ct); }
             case SourceKind.Nessus: { using var st = S.Files.OpenRead(path); return ScannerImporters.FromNessus(st, path, ct); }
             case SourceKind.Lynis: return ScannerImporters.FromLynis(text, path);

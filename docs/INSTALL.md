@@ -14,7 +14,7 @@ This document covers the Windows application (installer and portable edition) an
 Each release includes `SHA256SUMS.txt`. Compare the hash of the file you downloaded with the line for that file:
 
 ```powershell
-Get-FileHash .\ScriptIX-2.9.6-setup-win-x64.exe -Algorithm SHA256
+Get-FileHash .\ScriptIX-2.9.7-setup-win-x64.exe -Algorithm SHA256
 ```
 
 The Windows binaries are not code-signed. Windows SmartScreen may show *Windows protected your PC* on first start; select **More info**, then **Run anyway**, after the hash matches.
@@ -42,10 +42,10 @@ The installer accepts the standard Inno Setup command-line switches, for softwar
 
 ```powershell
 # Current user, no prompts, with the command line tool on the PATH
-.\ScriptIX-2.9.6-setup-win-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /TASKS="addtopath"
+.\ScriptIX-2.9.7-setup-win-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /TASKS="addtopath"
 
 # All users (run elevated), custom folder, log file
-.\ScriptIX-2.9.6-setup-win-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS /DIR="D:\Tools\ScriptIX" /LOG="C:\Temp\scriptix-setup.log"
+.\ScriptIX-2.9.7-setup-win-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS /DIR="D:\Tools\ScriptIX" /LOG="C:\Temp\scriptix-setup.log"
 ```
 
 | Switch | Effect |
@@ -115,9 +115,9 @@ The `scriptix` package installs the on-host scanner, its man page and the basic 
 
 | Platform | Install |
 |---|---|
-| Debian, Ubuntu | `sudo dpkg -i scriptix_2.9.6-<build>_all.deb` |
-| RHEL, Rocky, AlmaLinux, Oracle Linux, SUSE | `sudo rpm -Uvh scriptix-2.9.6-<build>.noarch.rpm` |
-| AIX 7.1 or later, with RPM | `rpm -Uvh scriptix-2.9.6-<build>.aix6.1.noarch.rpm` |
+| Debian, Ubuntu | `sudo dpkg -i scriptix_2.9.7-<build>_all.deb` |
+| RHEL, Rocky, AlmaLinux, Oracle Linux, SUSE | `sudo rpm -Uvh scriptix-2.9.7-<build>.noarch.rpm` |
+| AIX 7.1 or later, with RPM | `rpm -Uvh scriptix-2.9.7-<build>.aix6.1.noarch.rpm` |
 | AIX, installp | `sh scriptix-<fileset>-aix.sh --install` (without `--install` it only builds the `.bff` for SMIT or NIM) |
 
 Use either the RPM or the installp package on AIX, not both. AIX filesets use a four-part version (V.R.M.F): ScriptIX uses the major and minor version, then the build day and minute, so `2.9.2540.861` is a 2.9 build. Every build therefore installs as an upgrade of the previous one.

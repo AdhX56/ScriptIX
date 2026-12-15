@@ -43,7 +43,7 @@ usage:
       Recovery safety for every modifying apply script: a pre-change configuration snapshot is mandatory and failure rollback defaults to on.
       [--prod] [--rollback fail|health|off] [--confirm-window SEC] [--health-cmd CMD] [--snapshot-paths /a,/b]
       --no-snapshot is runtime-only: pass it to the generated script to request an opt-out; the target requires exact YES twice. -y cannot bypass.
-      INPUT: rules .csv/.json, SCAP .xml, CIS benchmark .pdf (experimental), or a command list .txt/.sh
+      INPUT: rules .csv/.json, SCAP .xml, CIS benchmark .pdf (experimental), compliance scan report (.pdf, .nessus, .csv), or a command list .txt/.sh
       Rules: the ticked rules are used (--all: every rule with a fix; risky ones too, so be careful).
       --check-only: one script that checks every rule of the profile and changes nothing.
   scriptix-cli validate INPUT [--aix-strict]  report status counts, problems and portability notes
@@ -422,8 +422,13 @@ try
                     using var st = File.OpenRead(input);
                     var lines = CisPdfImporter.ReadText(st);
                     var k = FormatDetector.DetectPdf(lines);
-                    if (k != SourceKind.CisPdf && !AcceptNonCis(k, input)) return 3;
-                    rep = k == SourceKind.CisPdf ? CisPdfImporter.Parse(lines, input) : ScannerImporters.FromOtherPdf(lines, input);
+                    if (k is not (SourceKind.CisPdf or SourceKind.ComplianceReport) && !AcceptNonCis(k, input)) return 3;
+                    rep = k switch
+                    {
+                        SourceKind.CisPdf => CisPdfImporter.Parse(lines, input),
+                        SourceKind.ComplianceReport => ComplianceImporter.FromPdf(lines, input),
+                        _ => ScannerImporters.FromOtherPdf(lines, input),
+                    };
                 }
                 else
                 {

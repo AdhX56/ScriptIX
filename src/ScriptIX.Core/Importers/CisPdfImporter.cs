@@ -31,6 +31,10 @@ public static class CisPdfImporter
             lines = ReadLines(stream, ct);
         }
         catch (OperationCanceledException) { throw; }
+        catch (UglyToad.PdfPig.Exceptions.PdfDocumentEncryptedException ex)
+        {
+            throw new FormatException("This PDF is protected with a password. Open it in a PDF reader with the password and print it to a new PDF (Microsoft Print to PDF), then open that copy.", ex);
+        }
         catch (Exception ex) when (ex is not FormatException)
         {
             throw new FormatException("This PDF could not be read (damaged, encrypted or not a PDF). " + ex.Message, ex);
@@ -50,77 +54,191 @@ public static class CisPdfImporter
     }
 
     // ---------------------------------------------------------------- PDF -> lines
-    static readonly Regex Mono = new("courier|mono|consol|menlo|code|typewriter|fixed|lucidatype|dejavusansm|sourcecode", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    // font names that say "fixed pitch"; "ArialUnicodeMS" holds "code" and "Monotype Corsiva" holds "mono", so those are excluded
+    static readonly Regex Mono = new(@"courier|mono(?!type)|consol|menlo|monaco|typewriter|fixedsys|lettergothic|(?<!uni)code", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // one extracted line with where it stood on the page, before the running headers and footers are taken out
     sealed record Raw(PdfLine Line, double Y, double PageHeight);
 
+    // a line's letters, kept until every font of the document has been measured
+    sealed record Cluster(List<Letter> Letters, int Page, double Y, double Extent, double Along0);
+
+    /// <summary>Visible single-character glyph widths (relative to the font size) of one font, to tell fixed from proportional pitch.</summary>
+    sealed class FontStat
+    {
+        public readonly List<double> Widths = new();
+        public readonly HashSet<char> Letters = new();
+        public bool? Fixed;
+    }
+
+    static string FontKey(Letter l)
+    {
+        var n = l.FontName ?? "";
+        int plus = n.IndexOf('+');
+        return plus is > 0 and <= 7 ? n[(plus + 1)..] : n;   // "ABCDEE+Calibri" is a subset of Calibri
+    }
+
     static List<PdfLine> ReadLines(Stream stream, CancellationToken ct)
     {
-        var raw = new List<Raw>();
+        var clusters = new List<Cluster>();
+        var fonts = new Dictionary<string, FontStat>(StringComparer.Ordinal);
         int pages = 0;
-        using var doc = PdfDocument.Open(stream);
+        using var doc = PdfDocument.Open(stream, new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true });
         foreach (var page in doc.GetPages())
         {
             ct.ThrowIfCancellationRequested();
             pages++;
-            double h = page.Height;
-            var letters = page.Letters.Where(l => l.Value.Length > 0).ToList();
-            // group into lines by baseline (top of page first)
-            var clusters = new List<List<Letter>>();
-            foreach (var l in letters.OrderByDescending(l => Math.Round(l.StartBaseLine.Y, 1)).ThenBy(l => l.StartBaseLine.X))
+            var all = page.Letters.Where(l => l.Value.Length > 0).ToList();
+            if (all.Count == 0) continue;
+            // the page's reading direction is the one most letters have; diagonal watermarks and side notes are left out
+            var dominant = all.GroupBy(l => l.TextOrientation).OrderByDescending(g => g.Count()).First().Key;
+            var letters = all.Where(l => l.TextOrientation == dominant).ToList();
+            var dir = Direction(letters);
+            double Along(Letter l) => l.StartBaseLine.X * dir.X + l.StartBaseLine.Y * dir.Y;
+            double Across(Letter l) => l.StartBaseLine.Y * dir.X - l.StartBaseLine.X * dir.Y;   // larger = earlier line
+            // the across-coordinates of the page corners: where the last line ends (origin) and how far the first one is
+            var corners = new[] { (0.0, 0.0), (page.Width, 0.0), (0.0, page.Height), (page.Width, page.Height) }
+                .Select(p => p.Item2 * dir.X - p.Item1 * dir.Y).ToList();
+            double origin = corners.Min(), extent = Math.Max(1, corners.Max() - origin);
+
+            foreach (var l in letters)
             {
-                var y = l.StartBaseLine.Y;
-                var c = clusters.Count > 0 && Math.Abs(clusters[^1][0].StartBaseLine.Y - y) < 2.0 ? clusters[^1] : null;
-                if (c == null) clusters.Add(c = new List<Letter>());
+                if (l.Value.Length != 1 || char.IsWhiteSpace(l.Value[0]) || l.Width <= 0 || l.PointSize <= 0) continue;
+                var key = FontKey(l);
+                if (!fonts.TryGetValue(key, out var fs)) fonts[key] = fs = new FontStat();
+                if (fs.Widths.Count < 4000) fs.Widths.Add(l.Width / l.PointSize);
+                if (char.IsLetter(l.Value[0])) fs.Letters.Add(char.ToLowerInvariant(l.Value[0]));
+            }
+
+            // group into lines by baseline (first line of the page first)
+            var lines = new List<List<Letter>>();
+            foreach (var l in letters.OrderByDescending(l => Math.Round(Across(l), 1)).ThenBy(Along))
+            {
+                var c = lines.Count > 0 && Math.Abs(Across(lines[^1][0]) - Across(l)) < 2.0 ? lines[^1] : null;
+                if (c == null) lines.Add(c = new List<Letter>());
                 c.Add(l);
             }
-            foreach (var c in clusters)
+            foreach (var c in lines)
             {
-                double y = c[0].StartBaseLine.Y;
-                if (y > h * 0.975 || y < h * 0.02) continue;   // the very edge of the page: never content
-                var ordered = c.OrderBy(l => l.StartBaseLine.X).ToList();
-                var shown = ordered.Where(l => !string.IsNullOrWhiteSpace(l.Value)).ToList();
-                int visible = shown.Count;
-                int mono = shown.Count(l => Mono.IsMatch(l.FontName ?? ""));
-                // a font with an unusual name still gives itself away: every glyph is exactly as wide as the others
-                bool code = visible > 0 && (mono * 2 > visible || FixedPitch(shown));
-                var text = Join(ordered, code);
-                if (text.Trim().Length == 0) continue;
-                var size = shown.Count > 0 ? shown.Average(l => l.PointSize) : 0;
-                var bold = visible > 0 && shown.Count(l => (l.FontName ?? "").Contains("Bold", StringComparison.OrdinalIgnoreCase)) * 2 > visible;
-                var left = ordered[0].StartBaseLine.X;
-                var right = shown.Count > 0 ? shown.Max(l => l.EndBaseLine.X) : left;
-                var line = new PdfLine(code ? text.TrimEnd() : Regex.Replace(text, @"\s+", " ").Trim(), code, page.Number, left, right, size, bold);
-                raw.Add(new Raw(line, y, h));
+                double y = Across(c[0]) - origin;
+                if (y > extent * 0.975 || y < extent * 0.02) continue;   // the very edge of the page: never content
+                var ordered = Dedupe(c.OrderBy(Along).ToList(), Along);
+                clusters.Add(new Cluster(ordered, page.Number, y, extent, Along(ordered[0])));
             }
         }
+        foreach (var f in fonts.Values) f.Fixed = MeasuredFixed(f);
 
-        // running headers and footers: the same text (page numbers aside) near the top or bottom on many pages
-        var repeated = new Dictionary<string, HashSet<int>>(StringComparer.Ordinal);
-        foreach (var r in raw)
+        var raw = new List<Raw>();
+        int garbled = 0, total = 0;
+        foreach (var cl in clusters)
         {
-            if (r.Line.Code) continue;
-            var f = r.Y / r.PageHeight;
-            if (f is > 0.12 and < 0.88) continue;
-            var key = Regex.Replace(r.Line.Text, @"\d+", "#");
-            if (!repeated.TryGetValue(key, out var set)) repeated[key] = set = new HashSet<int>();
-            set.Add(r.Line.Page);
+            var ordered = cl.Letters;
+            var shown = ordered.Where(l => !string.IsNullOrWhiteSpace(l.Value)).ToList();
+            int visible = shown.Count;
+            if (visible == 0) continue;
+            total++;
+            int mono = shown.Count(l => fonts.TryGetValue(FontKey(l), out var f) && f.Fixed is bool fx ? fx : Mono.IsMatch(FontKey(l)));
+            // a font with too few glyphs to measure still gives itself away when every glyph of the line is equally wide
+            bool code = mono * 2 > visible || (FixedPitch(shown) && shown.All(l => !fonts.TryGetValue(FontKey(l), out var f) || f.Fixed != false));
+            var text = Join(ordered, code);
+            if (text.Trim().Length == 0) continue;
+            if (Garbled(text)) { garbled++; continue; }
+            var size = shown.Average(l => l.PointSize);
+            var bold = shown.Count(l => (l.FontName ?? "").Contains("Bold", StringComparison.OrdinalIgnoreCase)) * 2 > visible;
+            var left = cl.Along0;
+            var right = shown.Max(l => l.EndBaseLine.X);
+            var line = new PdfLine(code ? text.TrimEnd() : Regex.Replace(text, @"\s+", " ").Trim(), code, cl.Page, left, right, size, bold);
+            raw.Add(new Raw(line, cl.Y, cl.Extent));
         }
+        if (total > 20 && garbled * 10 > total * 3)
+            throw new FormatException($"The text of this PDF cannot be decoded ({garbled} of {total} lines are unreadable): its fonts do not say which letters they draw. " +
+                                      "Open it in a PDF reader and print it to a new PDF (Microsoft Print to PDF), or export it again from the original document.");
+
+        // running headers and footers: the outermost lines of a page (the first two or the last two), with the same
+        // text (numbers aside) at the same height on many pages. A body line that happens to sit near the edge of a page,
+        // such as "Remediation:", is neither outermost on every page nor always at the same height, so it stays.
+        var rank = new Dictionary<Raw, (int FromTop, int FromBottom)>(ReferenceEqualityComparer.Instance);
+        foreach (var pg in raw.GroupBy(r => r.Line.Page))
+        {
+            var ys = pg.Select(r => Math.Round(r.Y, 1)).Distinct().OrderByDescending(v => v).ToList();
+            foreach (var r in pg)
+            {
+                int i = ys.IndexOf(Math.Round(r.Y, 1));
+                rank[r] = (i, ys.Count - 1 - i);
+            }
+        }
+        bool Edge(Raw r) => rank[r] is var k && (k.FromTop <= 1 || k.FromBottom <= 1) && r.Y / r.PageHeight is <= 0.12 or >= 0.88;
+        string Key(Raw r) => Regex.Replace(r.Line.Text, @"\s+|\d+", "") + "@" + Math.Round(r.Y / 4);
         int need = Math.Max(3, (int)(pages * 0.3));
+        var repeated = raw.Where(Edge).GroupBy(Key).Where(g => g.Select(r => r.Line.Page).Distinct().Count() >= need)
+            .Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
         var result = new List<PdfLine>(raw.Count);
         foreach (var r in raw)
         {
-            var f = r.Y / r.PageHeight;
-            if (!r.Line.Code && f is <= 0.12 or >= 0.88)
+            if (Edge(r))
             {
-                var key = Regex.Replace(r.Line.Text, @"\d+", "#");
-                if (repeated.TryGetValue(key, out var set) && set.Count >= need) continue;
-                if (Regex.IsMatch(r.Line.Text, @"^(Page\s+)?\d{1,4}(\s*(/|of)\s*\d{1,4})?$", RegexOptions.IgnoreCase)) continue;   // a bare page number
+                if (repeated.Contains(Key(r))) continue;
+                if (Regex.IsMatch(r.Line.Text.Trim(), @"^(Page\s+)?\d{1,4}(\s*(/|of)\s*\d{1,4})?$", RegexOptions.IgnoreCase)) continue;   // a bare page number
             }
             result.Add(r.Line);
         }
         return result;
+    }
+
+    // the reading direction of a page: the average baseline direction of its letters (1,0 for ordinary text)
+    static (double X, double Y) Direction(List<Letter> letters)
+    {
+        double dx = 0, dy = 0;
+        foreach (var l in letters)
+        {
+            double x = l.EndBaseLine.X - l.StartBaseLine.X, y = l.EndBaseLine.Y - l.StartBaseLine.Y, n = Math.Sqrt(x * x + y * y);
+            if (n > 0.01) { dx += x / n; dy += y / n; }
+        }
+        double len = Math.Sqrt(dx * dx + dy * dy);
+        if (len < 1e-6) return (1, 0);
+        dx /= len; dy /= len;
+        // snap to the axes: rounding noise must not tilt the lines
+        if (Math.Abs(dx) > 0.98) return (Math.Sign(dx), 0);
+        if (Math.Abs(dy) > 0.98) return (0, Math.Sign(dy));
+        return (dx, dy);
+    }
+
+    // "fake bold" draws every glyph two or three times at almost the same place: keep one
+    static List<Letter> Dedupe(List<Letter> ordered, Func<Letter, double> along)
+    {
+        var keep = new List<Letter>(ordered.Count);
+        foreach (var l in ordered)
+        {
+            bool dup = false;
+            for (int k = keep.Count - 1; k >= 0 && k >= keep.Count - 3; k--)
+                if (keep[k].Value == l.Value && Math.Abs(along(keep[k]) - along(l)) < Math.Max(0.6, l.PointSize * 0.08) &&
+                    Math.Abs(keep[k].StartBaseLine.Y - l.StartBaseLine.Y) < 1.0 && !string.IsNullOrWhiteSpace(l.Value)) { dup = true; break; }
+            if (!dup) keep.Add(l);
+        }
+        return keep;
+    }
+
+    // fixed pitch measured over the whole document: every visible glyph of the font has the same advance
+    static bool? MeasuredFixed(FontStat f)
+    {
+        if (f.Widths.Count < 20 || f.Letters.Count < 6) return null;   // too little text to tell
+        var sorted = f.Widths.OrderBy(x => x).ToList();
+        // ignore the outer 2 % (a stray glyph from another encoding)
+        double lo = sorted[(int)(sorted.Count * 0.02)], hi = sorted[(int)(sorted.Count * 0.98) - 1 < 0 ? 0 : (int)(sorted.Count * 0.98) - 1];
+        return hi > 0 && (hi - lo) / hi < 0.03;
+    }
+
+    // text whose font has no character map comes out as control or private-use characters
+    internal static bool Garbled(string text)
+    {
+        int bad = 0, n = 0;
+        foreach (var ch in text)
+        {
+            if (ch == ' ') continue;
+            n++;
+            if (ch == '\uFFFD' || (ch < ' ' && ch != '\t') || (ch >= '\uE000' && ch <= '\uF8FF') || char.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.OtherNotAssigned) bad++;
+        }
+        return n >= 3 && bad * 2 > n;
     }
 
     // all visible glyphs of the line have the same advance: a fixed-pitch (monospace) font
@@ -242,12 +360,13 @@ public static class CisPdfImporter
             if (!ln.Code)
             {
                 var label = Labels.FirstOrDefault(l => ln.Text.Equals(l, StringComparison.OrdinalIgnoreCase) ||
-                                                       ln.Text.StartsWith(l + " ", StringComparison.OrdinalIgnoreCase));
+                                                       ln.Text.StartsWith(l + " ", StringComparison.OrdinalIgnoreCase) ||
+                                                       ln.Text.Trim().Equals(l.TrimEnd(':'), StringComparison.OrdinalIgnoreCase));
                 if (label != null)
                 {
                     section = label.TrimEnd(':');
                     if (Alias.TryGetValue(section, out var canon)) section = canon;
-                    var rest = ln.Text[label.Length..].Trim();
+                    var rest = ln.Text.Length > label.Length ? ln.Text[label.Length..].Trim() : "";
                     if (!cur.Sections.ContainsKey(section)) cur.Sections[section] = new List<PdfLine>();
                     if (rest.Length > 0) cur.Sections[section].Add(ln with { Text = rest });
                     continue;
@@ -262,6 +381,15 @@ public static class CisPdfImporter
             }
             cur.Sections[section].Add(ln);
         }
+
+        // a PDF that prints commands in its body font: in Audit and Remediation, "# command" lines are still commands
+        bool noCodeFont = !lines.Any(l => l.Code);
+        if (noCodeFont)
+            foreach (var r in recs)
+                foreach (var key in new[] { "Audit", "Remediation" })
+                    if (r.Sections.TryGetValue(key, out var sec))
+                        for (int k = 0; k < sec.Count; k++)
+                            if (PromptedCommand(sec[k].Text)) sec[k] = sec[k] with { Code = true };
 
         var rep = new ImportReport { Source = source, Scap = new XccdfDocument() };
         var doc = rep.Scap;
@@ -322,6 +450,8 @@ public static class CisPdfImporter
                 }
             }
             if (fix.Length > 0) { withFix++; rule.Remediation = fix; }
+            if (noCodeFont && rule.Command.Length > 0 && rule.Mode == CompareMode.ExitCode && !isManual)
+                rule.ReviewReason = "This PDF prints commands in its normal font, so their expected output could not be read: the check only looks at the exit code. Compare it with the PDF.";
             if (isManual) { manual++; rule.ReviewReason = "CIS marks this recommendation Manual: read it and adapt the fix before using it."; }
             else if (check.Length == 0 && fix.Length > 0)
                 rule.ReviewReason = "No usable check was found in the PDF, so the fix would run without checking first. Add a check, or read the fix before using it.";
@@ -357,6 +487,7 @@ public static class CisPdfImporter
         rep.Notes.Add($"Target OS: {(target == OsTarget.Any ? "not detected (any)" : target.ToString())}. {recs.Count} recommendations, {withCheck} with an audit command, {withFix} with fix commands.");
         if (manual > 0) rep.Notes.Add(manual == 1 ? "1 is marked Manual by CIS and always needs review." : $"{manual} are marked Manual by CIS and always need review.");
         if (wrapped > 0) rep.Notes.Add($"{wrapped} rule(s) have a command that wrapped over lines in the PDF. They need review: check where the lines were joined.");
+        if (noCodeFont) rep.Notes.Add("This PDF prints commands in its normal font: only \"# command\" lines were taken, and expected output was not read.");
         rep.Notes.Add("Fixes written as prose (\"edit the file and set...\") have no command and need review. Nothing is guessed.");
         if (doc.Profiles.Count > 0) rep.Notes.Add($"Pick a profile ({string.Join(", ", doc.Profiles.Select(p => p.Title))}) to tick its ready rules.");
         rep.Notes.Add("Always check a few rules against the PDF: text extraction from PDFs is never perfect.");
@@ -385,8 +516,26 @@ public static class CisPdfImporter
                 used = n;
                 return true;
             }
-            if (i + n >= lines.Count || lines[i + n].Code || HeadingStart.IsMatch(lines[i + n].Text)) return false;
+            if (i + n >= lines.Count || lines[i + n].Code || HeadingStart.IsMatch(lines[i + n].Text)) break;
+            if (lines[i + n].Text.StartsWith("Profile Applicability", StringComparison.OrdinalIgnoreCase)) break;
             text += " " + lines[i + n].Text;
+        }
+        // no "(Automated)" or "(Manual)": still a recommendation when "Profile Applicability" follows the title directly
+        var plain = Regex.Match(lines[i].Text, @"^(\d{1,2}(?:\.\d{1,3}){1,6})\s+(.{4,})$");
+        if (!plain.Success || lines[i].Text.Contains("....", StringComparison.Ordinal)) return false;
+        var title = plain.Groups[2].Value.Trim();
+        for (int k = i + 1; k < Math.Min(lines.Count, i + 4); k++)
+        {
+            if (lines[k].Text.StartsWith("Profile Applicability", StringComparison.OrdinalIgnoreCase))
+            {
+                rec.Number = plain.Groups[1].Value;
+                rec.Title = title;
+                rec.Kind = "";
+                used = k - i;
+                return true;
+            }
+            if (lines[k].Code || HeadingStart.IsMatch(lines[k].Text)) return false;
+            title += " " + lines[k].Text.Trim();
         }
         return false;
     }
@@ -451,18 +600,21 @@ public static class CisPdfImporter
 
     // a program that changes the system, where a command starts (line start, after | ; & ( or $( or `)
     static readonly Regex Changer = new(
-        @"(?:^|[|;&(`]|\$\()\s*(?:sudo\s+)?(?:/\S*/)?(?:" +
+        @"(?:^|[|;&(`]|\$\(|(?:-c|\beval)\s+['""])\s*(?:sudo\s+)?(?:/\S*/)?(?:" +
         @"ch(?:user|sec|dev|fs|group|mod|own|grp|subserver|itab|rctcp|lv|vg|nfsexp|tcpip|attr)|mk(?:user|group|itab|dev|fs|lv|nfsexp)|" +
         @"rm(?:user|group|itab|dev|fs|lv)?|mv|ln|touch|truncate|tee|dd|pwdadm|passwd|chpasswd|user(?:add|mod|del)|group(?:add|mod|del)|" +
         @"stopsrc|startsrc|refresh|kill|pkill|killall|shutdown|reboot|halt|installp|emgr|crontab|at|setenforce|" +
         @"systemctl\s+(?:enable|disable|stop|start|restart|mask|unmask)|service\s+\S+\s+(?:stop|start|restart)|" +
         @"sysctl\s+-w|sed\s+(?:-\w*\s+)*-i|rpm\s+-[eiU]|(?:yum|dnf|apt-get|apt|zypper)\s+(?:-y\s+)?(?:install|remove|erase|purge)" +
         @")(?=\s|$)|" +
-        @"(?:^|[|;&(`]|\$\()\s*(?:/\S*/)?no\s+(?:-\w+\s+)*(?:-[pr]\b|-o\s+\w+=)|" +   // AIX network options: -p/-r or name=value set them
-        @">>?\s*(?!/dev/null\b|&)[^\s&|;]", RegexOptions.Compiled | RegexOptions.Multiline);
+        @"(?:^|[|;&(`]|\$\()\s*(?:/\S*/)?no\s+(?:-\w+\s+)*(?:-[pr]\b|-o\s+\w+=)",   // AIX network options: -p/-r or name=value set them
+        RegexOptions.Compiled | RegexOptions.Multiline);
+    // writing a file: "> file" or ">> file", not "2>/dev/null" or ">&2"
+    static readonly Regex WritesFile = new(@"(?<![-=<>])>>?\s*(?!/dev/null\b|&)[^\s&|;>]", RegexOptions.Compiled);
+    static readonly Regex Quoted = new(@"'[^']*'|""(?:[^""\\]|\\.)*""", RegexOptions.Compiled);
 
-    /// <summary>True when a check command would change the server (or write a file).</summary>
-    internal static bool ChangesSystem(string command) => Changer.IsMatch(command);
+    /// <summary>True when a check command would change the server (or write a file). A "&gt;" inside quotes is text, not a redirect.</summary>
+    internal static bool ChangesSystem(string command) => Changer.IsMatch(command) || WritesFile.IsMatch(Quoted.Replace(command, "''"));
 
     /// <summary>One expected output line as an extended regex for one whole line, with any run of blanks matching
     /// any other (AIX pads numbers, for example "       0" from wc -l).</summary>
@@ -476,6 +628,14 @@ public static class CisPdfImporter
     // "The above command should yield the following output:", "... should yield no output."
     static readonly Regex OutputIntro = new(@"\b(should|will|must)\b.{0,20}\b(yield|return|output|display|show|print)|\bexpected output\b|\boutput (should|will|must) be\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     static readonly Regex NoOutput = new(@"\bno output\b|\bnothing\b|\bno results?\b|\bno lines?\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    static bool PromptedCommand(string text)
+    {
+        var t = text.TrimStart();
+        if (!(t.StartsWith("# ", StringComparison.Ordinal) || t.StartsWith("$ ", StringComparison.Ordinal))) return false;
+        var c = t[2..].Trim();
+        return CommandLike.IsMatch(c) && !Sentence.IsMatch(c);
+    }
+
     // "# While the command below is remediation, ...": a comment in English after a prompt sign, not a command
     static readonly Regex Sentence = new(@"^[A-Z][a-z]+(?:\s+[a-z][a-z']*,?){2,}", RegexOptions.Compiled);
     // a command line: a lowercase program name or a path, then arguments; not "key=value" or "stanza attr=value" output

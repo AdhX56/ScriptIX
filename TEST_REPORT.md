@@ -1,6 +1,16 @@
-# ScriptIX 2.9.6 test report
+# ScriptIX 2.9.7 test report
 
-## Windows test round, 2026-12-15 (latest)
+## Import round, 2026-12-15 (latest)
+
+| Area | What was done | Result |
+|---|---|---|
+| Import tests | `tests/ScriptIX.ImportTests` (PDFs built in memory: standard CIS, AIX unprompted, old style, no status, body-font commands, fake bold, Tenable-style report with wrapped commands, `.nessus`, CSV, non-CIS, empty, not a PDF; pattern translation; system-change guard; command rebuild) | 120 of 120 pass (3 product bugs found and fixed on the way) |
+| Patterns in the shell | `tests-shell/t32_imported_patterns.py` under `dash` with GNU grep | Pass, 11 patterns |
+| Real CIS PDF | CIS IBM AIX 7.1 Benchmark v2.0.0 | 207 recommendations, 158 checks; same rules before and after the reader changes; check script passes `dash -n`, `bash -n`, `--verify` and runs (all AIX items skipped on Linux) |
+| Real scan report | A Security Center compliance report in PDF (not in the repository) | Every finding read (none before); also opened in the app from the portable build |
+| Shell suite, build | see below | see below |
+
+## Windows test round, 2026-12-15
 
 Environment: Windows 11, .NET SDK 8 (and later), WSL Ubuntu 24.04 with `dash`, `bash`, OpenSSL, `dpkg-deb`, `rpmbuild`, run as root. No AIX, no RHEL, no real ssh collector.
 

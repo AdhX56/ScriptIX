@@ -43,7 +43,7 @@ ScriptIX turns a security baseline into a single script that you can review, run
 
 | Component | Runs on | What it does |
 |---|---|---|
-| **ScriptIX for Windows** (`ScriptIX.exe`, `scriptix-cli.exe`) | Windows 10/11 | Imports a CIS benchmark (PDF), SCAP/XCCDF content, a rule table or your own command list; generates the check, fix and undo scripts; runs them over SSH on one or many servers; turns the results into PDF, Word, Excel, HTML, XCCDF or ARF reports. Nothing has to be installed on the servers. |
+| **ScriptIX for Windows** (`ScriptIX.exe`, `scriptix-cli.exe`) | Windows 10/11 | Imports a CIS benchmark (PDF), a CIS compliance scan report (Tenable Nessus or Security Center: PDF, `.nessus` or CSV), SCAP/XCCDF content, a rule table or your own command list; generates the check, fix and undo scripts; runs them over SSH on one or many servers; turns the results into PDF, Word, Excel, HTML, XCCDF or ARF reports. Nothing has to be installed on the servers. |
 | **The `scriptix` package** (`.deb`, `.rpm`, AIX `.rpm` and installp) | The server itself | An on-host scanner in the style of OpenSCAP: evaluates SCAP content, scans daily, remediates, scans other servers over SSH and ships evidence to a collector. No Windows needed. |
 
 Both components produce the same scripts, so a result is the same whichever way it was obtained.
@@ -56,6 +56,7 @@ Both components produce the same scripts, so a result is the same whichever way 
 - **Production controls.** Change windows, change-ticket references, a disk-space gate, script integrity checks (SHA-256), optional RSA signatures, accepted-risk exceptions with expiry dates, and an audit trail that is also sent to syslog.
 - **Fleet operations.** A server list with groups, sudo, jump hosts and per-server SSH options; side-by-side results; staged rollouts that stop at the first failing server.
 - **Evidence you can hand to an auditor.** Results in CSV, JSON, XCCDF and ARF; reports in PDF, Word, Excel and HTML with your title, names and logo; verified copies of every run on a collector.
+- **Reads what you already have.** CIS benchmark PDFs in any of their layouts (prompted or not, old *Scored* style, commands in any font), and the compliance scan reports of Tenable scanners, whose audit commands become checks you can run again.
 - **Air-gapped servers.** A self-verifying hand-off folder you can carry on removable media or paste into a console (HMC, iDRAC, serial).
 
 See the [feature reference](docs/FEATURES.md) for the complete list.
@@ -74,7 +75,7 @@ Download from the [latest release](https://github.com/AdhX56/ScriptIX/releases/l
 Both Windows editions are self-contained; the .NET runtime is not required. Verify a download against `SHA256SUMS.txt` in the release:
 
 ```powershell
-Get-FileHash .\ScriptIX-2.9.6-setup-win-x64.exe -Algorithm SHA256
+Get-FileHash .\ScriptIX-2.9.7-setup-win-x64.exe -Algorithm SHA256
 ```
 
 > **Note:** The Windows binaries are not code-signed. On first start, Windows SmartScreen may show *Windows protected your PC*. Select **More info**, then **Run anyway**, after you have verified the checksum.
@@ -93,7 +94,7 @@ Support differs by platform; the [support matrix](docs/FEATURES.md#where-it-runs
 
 ## Quick start
 
-1. **Choose the rules.** Open **Rules** and select **Open rules file…** (CIS PDF, SCAP `.xml`, `.csv` or `.json`), or **Load examples** to explore. Ready rules are ticked; rules marked *Risky* are never ticked for you.
+1. **Choose the rules.** Open **Rules** and select **Open rules file…** (CIS PDF, compliance scan report, SCAP `.xml`, `.csv` or `.json`), or **Load examples** to explore. Ready rules are ticked; rules marked *Risky* are never ticked for you.
 2. **Create the script.** Select **Create script**. You get an apply script and, optionally, a check-only script, each with its SHA-256.
 3. **Run it.** Choose one:
    - **Run over SSH…** for one or more servers reachable from this PC;

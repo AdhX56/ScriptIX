@@ -1,9 +1,9 @@
 ; ScriptIX Windows installer (Inno Setup 6)
 ; Built by tools\build-release.ps1, which passes the version and the folder of the published files:
-;   ISCC.exe /DAppVersion=2.9.6 /DSourceDir=..\out\portable /DOutputDir=..\out installer\ScriptIX.iss
+;   ISCC.exe /DAppVersion=2.9.7 /DSourceDir=..\out\portable /DOutputDir=..\out installer\ScriptIX.iss
 
 #ifndef AppVersion
-  #define AppVersion "2.9.6"
+  #define AppVersion "2.9.7"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\out\portable"

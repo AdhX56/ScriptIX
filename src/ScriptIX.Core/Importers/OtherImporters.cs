@@ -6,7 +6,7 @@ using System.Xml.Linq;
 namespace ScriptIX;
 
 /// <summary>What a file seems to be. Anything that is not clearly ScriptIX's own or CIS is asked about before it is read.</summary>
-public enum SourceKind { CisPdf, OtherPdf, ScriptixJson, ScriptixCsv, Scap, Nessus, Lynis, ScannerCsv, Unknown }
+public enum SourceKind { CisPdf, OtherPdf, ScriptixJson, ScriptixCsv, Scap, Nessus, Lynis, ScannerCsv, Unknown, ComplianceReport }
 
 public static class FormatDetector
 {
@@ -39,12 +39,16 @@ public static class FormatDetector
         return SourceKind.Unknown;
     }
 
-    public static SourceKind DetectPdf(IReadOnlyList<PdfLine> lines) => CisPdfImporter.LooksLikeCis(lines) ? SourceKind.CisPdf : SourceKind.OtherPdf;
+    public static SourceKind DetectPdf(IReadOnlyList<PdfLine> lines) =>
+        CisPdfImporter.LooksLikeCis(lines) ? SourceKind.CisPdf
+        : ComplianceImporter.LooksLikeReport(lines.Select(l => l.Text)) ? SourceKind.ComplianceReport
+        : SourceKind.OtherPdf;
 
     /// <summary>Plain words for the "how should I read this" question.</summary>
     public static string Describe(SourceKind k) => k switch
     {
         SourceKind.OtherPdf => "a PDF that is not a CIS Benchmark (for example a STIG or a vendor hardening guide)",
+        SourceKind.ComplianceReport => "a compliance scan report (for example a Tenable Nessus or Security Center CIS audit)",
         SourceKind.Nessus => "a Nessus scan (.nessus)",
         SourceKind.Lynis => "a Lynis report (report.dat)",
         SourceKind.ScannerCsv => "a table exported from a scanner",
@@ -88,6 +92,18 @@ public static class ScannerImporters
         return Severity.Medium;
     }
 
+    // compliance results next to ordinary findings: added unless a finding has the same id
+    static void Merge(ImportReport rep, List<ComplianceFinding> findings, string source, string what, IEnumerable<string> osHints)
+    {
+        ImportReport c;
+        try { c = ComplianceImporter.ToReport(findings, source, what, ComplianceImporter.DetectOs(osHints.Concat(findings.Take(50).Select(f => f.Name))), fromPdf: false); }
+        catch (FormatException ex) when (rep.Rules.Count > 0) { rep.Notes.Add(ex.Message); return; }
+        var ids = rep.Rules.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var r in c.Rules) if (ids.Add(r.Id)) rep.Rules.Add(r);
+        rep.Notes.AddRange(c.Notes);
+        rep.Problems.AddRange(c.Problems);
+    }
+
     static ImportReport Finish(ImportReport rep, string what)
     {
         if (rep.Rules.Count == 0) throw new FormatException($"No findings were found in this {what}.");
@@ -102,7 +118,9 @@ public static class ScannerImporters
         var rep = new ImportReport { Source = source };
         var byId = new Dictionary<string, RuleItem>(StringComparer.Ordinal);
         var hosts = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        int info = 0, passed = 0;
+        int info = 0;
+        var compliance = new List<ComplianceFinding>();
+        var audits = new List<string>();
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true };
         using var xr = XmlReader.Create(stream, settings);
         string host = "";
@@ -123,13 +141,21 @@ public static class ScannerImporters
                 Severity sev;
                 if (result.Length > 0)
                 {
-                    if (result.Equals("PASSED", StringComparison.OrdinalIgnoreCase)) { passed++; continue; }
-                    title = Child("compliance-check-name");
-                    if (title.Length == 0) title = name;
-                    var m = Regex.Match(title, @"^\s*(\d+(?:\.\d+)+)\b");
-                    id = m.Success ? m.Groups[1].Value : plugin + "-" + StableHash(title);
-                    sev = Sev(Child("risk_factor").Length > 0 ? Child("risk_factor") : sevNum);
-                    notes = $"Compliance check ({result})\n\n{Cut(Child("compliance-info"), 700)}\n\nSolution: {Cut(Child("compliance-solution"), 700)}\n\nActual value: {Cut(Child("compliance-actual-value"), 300)}";
+                    // a compliance (audit) result: read with its audit command and expected pattern
+                    var f = new ComplianceFinding
+                    {
+                        Name = Child("compliance-check-name") is { Length: > 0 } cn ? cn : name, Result = result.ToUpperInvariant(), Host = host,
+                        Severity = Child("risk_factor").Length > 0 ? Child("risk_factor") : sevNum,
+                    };
+                    f.Info.AddRange(ComplianceImporter.FromText(Child("compliance-info")));
+                    f.Actual.AddRange(ComplianceImporter.FromText(Child("compliance-actual-value")));
+                    f.Policy.AddRange(ComplianceImporter.FromText(Child("compliance-policy-value")));
+                    f.Solution.AddRange(ComplianceImporter.FromText(Child("compliance-solution")));
+                    f.SeeAlso.AddRange(ComplianceImporter.FromText(Child("compliance-see-also")));
+                    compliance.Add(f);
+                    if (Child("compliance-audit-file") is { Length: > 0 } af) audits.Add(af);
+                    if (Child("compliance-benchmark-name") is { Length: > 0 } bn) audits.Add(bn + " Benchmark");
+                    continue;
                 }
                 else
                 {
@@ -149,7 +175,7 @@ public static class ScannerImporters
             if (hosts.TryGetValue(r.Id, out var set) && set.Count > 0)
                 r.Notes += $"\n\nSeen on {set.Count} host(s): {string.Join(", ", set.Take(5))}{(set.Count > 5 ? ", ..." : "")}";
         if (info > 0) rep.Notes.Add($"{info} informational item(s) were skipped.");
-        if (passed > 0) rep.Notes.Add($"{passed} compliance check(s) that passed were skipped.");
+        if (compliance.Count > 0) Merge(rep, compliance, source, "Nessus compliance scan", audits);
         return Finish(rep, "Nessus file");
     }
 
@@ -178,7 +204,7 @@ public static class ScannerImporters
     }
 
     // ---------------------------------------------------------------- any scanner table
-    static readonly string[] IdNames = { "plugin id", "pluginid", "qid", "nvt oid", "oid", "vuln id", "stig id", "rule id", "check id", "control id", "finding id", "benchmark id", "id", "number", "cis id" };
+    static readonly string[] IdNames = { "plugin id", "pluginid", "plugin", "qid", "nvt oid", "oid", "vuln id", "stig id", "rule id", "check id", "control id", "finding id", "benchmark id", "id", "number", "cis id" };
     static readonly string[] TitleNames = { "plugin name", "rule title", "title", "name", "vulnerability", "check", "control", "finding", "rule", "synopsis", "description" };
     static readonly string[] SevNames = { "severity", "risk", "risk factor", "cvss", "cvss score", "priority", "criticality" };
     static readonly string[] FixNames = { "solution", "fix", "fix text", "remediation", "recommendation", "how to fix", "mitigation" };
@@ -211,12 +237,30 @@ public static class ScannerImporters
 
         static string Get(string[] r, int i) => i >= 0 && i < r.Length ? r[i].Trim() : "";
         var rep = new ImportReport { Source = source };
+        // a compliance export keeps the audit (check name, policy value, actual value) in one cell per row
+        var used = new HashSet<int>();
+        var compliance = new List<ComplianceFinding>();
+        for (int c = 0; c < h.Count; c++)
+        {
+            if (!rows.Skip(1).Take(200).Any(r => c < r.Length && r[c].Contains("Policy Value", StringComparison.OrdinalIgnoreCase) && ComplianceImporter.LooksLikeReport(ComplianceImporter.FromText(r[c] + "\n" + r[c]).Select(l => l.Text))))
+                continue;
+            for (int k = 1; k < rows.Count; k++)
+            {
+                if (c >= rows[k].Length) continue;
+                var found = ComplianceImporter.ParseLines(ComplianceImporter.FromText(rows[k][c]), Get(rows[k], cHost), cSev >= 0 ? Get(rows[k], cSev) : "");
+                if (found.Count == 0) continue;
+                compliance.AddRange(found);
+                used.Add(k);
+            }
+            break;
+        }
         var byKey = new Dictionary<string, RuleItem>(StringComparer.Ordinal);
         var hosts = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         int skippedPassing = 0, n = 0;
         foreach (var r in rows.Skip(1))
         {
             n++;
+            if (used.Contains(n)) continue;
             if (r.All(x => x.Trim().Length == 0)) continue;
             if (cStat >= 0 && Passing.Contains(Get(r, cStat))) { skippedPassing++; continue; }
             var id = Get(r, cId);
@@ -243,6 +287,7 @@ public static class ScannerImporters
         foreach (var kv in hosts)
             byKey[kv.Key].Notes += $"\n\nSeen on {kv.Value.Count} host(s): {string.Join(", ", kv.Value.Take(5))}{(kv.Value.Count > 5 ? ", ..." : "")}";
         if (skippedPassing > 0) rep.Notes.Add($"{skippedPassing} row(s) that passed were skipped.");
+        if (compliance.Count > 0) Merge(rep, compliance, source, "compliance scan export", rows.Skip(1).Take(50).SelectMany(r => r));
         // two rules with the same id would collide in the rule list
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var r in rep.Rules)

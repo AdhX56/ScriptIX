@@ -104,7 +104,7 @@ if [ ! -x "$KSH" ]; then
 else
     ok_check "AIX Korn shell present: $KSH"
     sed \
-      -e 's/{{KIND}}/audit/g' -e 's/{{VERSION}}/2.9.6/g' \
+      -e 's/{{KIND}}/audit/g' -e 's/{{VERSION}}/2.9.7/g' \
       -e 's/{{TOTAL}}/0/g' -e 's/{{RISKY}}/0/g' \
       -e 's/{{STOP}}/0/g' -e 's/{{NEEDROOT}}/1/g' \
       -e 's/{{TIMEOUT}}/60/g' -e 's/{{VERBOSE}}/1/g' -e 's/{{REDACT}}/1/g' \
@@ -116,13 +116,13 @@ else
       "$ROOT/src/ScriptIX.Core/Engine/runtime.sh" > "$TMPD/runtime.sh"
     if "$KSH" -n "$TMPD/runtime.sh"; then ok_check "ksh syntax: rendered runtime.sh"; else fail_check "ksh syntax: rendered runtime.sh"; fi
 
-    sed -e 's/{{PKGVERSION}}/2.9.6/g' \
+    sed -e 's/{{PKGVERSION}}/2.9.7/g' \
       "$ROOT/src/ScriptIX.Core/Packaging/scriptix.sh" > "$TMPD/scriptix.sh"
     if "$KSH" -n "$TMPD/scriptix.sh"; then ok_check "ksh syntax: rendered scriptix.sh"; else fail_check "ksh syntax: rendered scriptix.sh"; fi
 
-    sed -e 's/{{VERSION}}/2.9.6/g' -e 's/{{FILESET}}/scriptix.rte/g' \
+    sed -e 's/{{VERSION}}/2.9.7/g' -e 's/{{FILESET}}/scriptix.rte/g' \
       -e 's/{{BFF}}/scriptix.rte.bff/g' -e 's/{{NAME}}/scriptix/g' \
-      -e 's/{{VRMF}}/2.9.6.0/g' -e 's/{{PAYLOAD}}//g' \
+      -e 's/{{VRMF}}/2.9.7.0/g' -e 's/{{PAYLOAD}}//g' \
       "$ROOT/src/ScriptIX.Core/Packaging/aix.sh" > "$TMPD/aix.sh"
     if "$KSH" -n "$TMPD/aix.sh"; then ok_check "ksh syntax: rendered aix.sh"; else fail_check "ksh syntax: rendered aix.sh"; fi
 fi

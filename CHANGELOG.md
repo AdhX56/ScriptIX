@@ -2,6 +2,21 @@
 
 All notable changes to ScriptIX. Versions follow `MAJOR.MINOR.PATCH`. Full engineering notes, including the reason for each change and how it was verified, are in [docs/CHANGE_REPORT.md](docs/CHANGE_REPORT.md).
 
+## 2.9.7 — reading any CIS document or scan report, 2026-12-15
+
+### Added
+- **CIS compliance scan reports.** The results of a CIS compliance scan by Tenable Nessus or Security Center open directly, as a PDF report, a `.nessus` file or a CSV export. Each failed or warning finding becomes a rule. Where the audit ran one command with an expected pattern, that command is the check and the pattern is translated to POSIX `grep -E`; "Manual Review Required" becomes a question in the check script. Long commands that the PDF broke over lines are rebuilt exactly from the two copies the report prints.
+- `.nessus` and CSV compliance exports now carry the audit command, the expected pattern and the `# command` lines of the solution, instead of notes only. A CSV `Plugin` column is read as the finding id.
+- CIS PDFs: headings without *(Automated)/(Manual)* (recognised by the *Profile Applicability* that follows), section labels without a colon, and PDFs that print commands in their normal font (`# command` lines are taken; those checks are marked *Needs review* because the expected output cannot be told from prose).
+- Clear messages for a password-protected PDF and for a PDF whose fonts do not say which letters they draw.
+- `tests/ScriptIX.ImportTests`: 120 checks on PDFs built in memory (standard, AIX, old style, no status, body-font commands, fake bold, a scan report with wrapped commands, `.nessus`, CSV, non-CIS, empty and damaged files) and on the pattern translation. `tests-shell/t32_imported_patterns.py` runs the translated patterns through `grep -E` under `dash`.
+
+### Fixed
+- PDF text: a font was taken for monospace when its name contained "code", so every line of a report set in *Arial Unicode* was read as a command. Fixed and proportional pitch is now measured per font over the whole document.
+- PDF text: a line near the top or bottom of a page that happened to repeat (such as *Remediation:* or *Profile Applicability:*) was removed as a running header, silently dropping that section of some recommendations. Only the outermost lines of a page, at the same height on many pages, are removed now.
+- PDF text: diagonal watermarks and glyphs printed twice for a bold effect no longer mix into the text.
+- A check command with `>` inside quotes (for example `rpm -q --queryformat '... --> ...'`) was taken for a command that writes a file and dropped.
+
 ## 2.9.6 — first public release (v1), 2026-12-15
 
 ### Distribution

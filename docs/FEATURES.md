@@ -64,7 +64,7 @@ Both make the same check scripts, byte for byte, so the results are the same. PD
 
 ## The scriptix package
 
-The package builders create platform-specific installers from the current source. The files under `packages/` are ScriptIX 2.9.6 builds (see `packages/INSTALL.txt`); rebuild them from the app/CLI after changing the shell side, or to add your own scripts. The basic package content contains 36 checks (`basic`: accounts, files, sshd, network, kernel and AIX password rules; a small set of our own, not a benchmark). To put your own scripts inside, *Script > Packages…* (or *Servers > Package… > Save the files…*, or `scriptix-cli package`) makes:
+The package builders create platform-specific installers from the current source. The files under `packages/` are ScriptIX 2.9.7 builds (see `packages/INSTALL.txt`); rebuild them from the app/CLI after changing the shell side, or to add your own scripts. The basic package content contains 36 checks (`basic`: accounts, files, sshd, network, kernel and AIX password rules; a small set of our own, not a benchmark). To put your own scripts inside, *Script > Packages…* (or *Servers > Package… > Save the files…*, or `scriptix-cli package`) makes:
 
 | File | For | Install by hand |
 |---|---|---|
@@ -175,7 +175,34 @@ profiles, the audit command and its expected output, and the remediation command
   marked **Needs review**. Fill them in on the rule's details panel before you tick them.
 - The CIS audit scripts (`#!/usr/bin/env bash` blocks) are kept as one check that passes on `** PASS **`.
 
+- Benchmarks that print commands without a `#` prompt (the AIX benchmarks) are read too: the monospace lines are
+  the command, and the lines after "should yield the following output" are the expected result. "Should yield no
+  output" means the output must be empty (error messages such as "does not exist" are not output).
+- An Audit command that would change the server (for example `chuser`, `chsec`, `rm`, `sed -i`, `> file`) is never
+  used as a check: it is listed as a problem and left to you.
+- Older layouts (*Scored* / *Not Scored*, "Audit Procedure"), headings without a status, labels without a colon, and
+  PDFs that print commands in their normal font (only `# command` lines are taken then) are read as well.
+- The text reader measures each font to tell fixed from proportional pitch, ignores diagonal watermarks and "fake
+  bold" double printing, only removes headers and footers that repeat at the edge of the page, and stops with a clear
+  message for a password-protected, scanned or undecodable PDF.
+
 PDF layouts vary between benchmarks. Look at what was imported before you create the script.
+
+## CIS compliance scan reports
+
+The results of a CIS compliance scan by a Tenable scanner (Nessus, Security Center / Tenable.sc) open directly, as a
+PDF report, a `.nessus` file or a CSV export. Each failed or warning finding becomes a rule; passed checks are skipped.
+
+- When the audit ran one command with an expected pattern (`cmd:` and `expect:` in the Policy Value), that command is
+  the check and the pattern is translated from Perl style (`\h`, `\s`, `\d`, `\b`, `(?i)`) to the POSIX form every
+  target's `grep -E` understands. `not_expect:` becomes "this output must be empty". A pattern that needs something
+  POSIX does not have (look-ahead, back-references) is kept in the notes instead.
+- "Manual Review Required" findings become a question in the check script, with the command to run.
+- A PDF breaks long commands at the page margin and may drop a space there. The report prints each command twice
+  (Policy Value and Actual Value), broken at different places; ScriptIX rebuilds the exact text from both. Where
+  that is not possible the command stays in the notes and is not used. The `.nessus` and CSV exports have the exact text.
+- Multi-line audit scripts, file-content and composite checks are not printed in the report: their notes say what
+  was checked. Fixes are taken only from `# command` lines of the solution. Every finding is *Needs review*.
 
 ## Backup & Recovery workspace (standalone and opt-in)
 
@@ -248,7 +275,7 @@ Through an HMC: ssh to the HMC, open the partition with `mkvterm -m SYSTEM -p LP
 
 ## Other files than CIS
 
-CIS Benchmark PDFs, SCAP and ScriptIX rule files open directly. Anything else (a STIG or vendor PDF, a Nessus scan, a Lynis report, a CSV exported from a scanner) is explained and you are asked how to read it first. Findings become rules that need review: nothing is ticked and no fix command is invented. On the command line add `--accept-non-cis`. The Rules page has a Select menu: all with a fix, Level 1, Level 2, Automated only, one chapter, invert, untick shown.
+CIS Benchmark PDFs, CIS compliance scan reports, SCAP and ScriptIX rule files open directly. Anything else (a STIG or vendor PDF, a Nessus scan, a Lynis report, a CSV exported from a scanner) is explained and you are asked how to read it first. Findings become rules that need review: nothing is ticked and no fix command is invented. On the command line add `--accept-non-cis`. The Rules page has a Select menu: all with a fix, Level 1, Level 2, Automated only, one chapter, invert, untick shown.
 
 ## AIX Strict compatibility mode
 

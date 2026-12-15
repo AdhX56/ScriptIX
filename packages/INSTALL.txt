@@ -1,16 +1,16 @@
-ScriptIX 2.9.6 packages: the scriptix command, the full script runtime, the SCAP engine and the basic checks.
-Built from the 2.9.6 source on 2026-12-15. Run as root. Nothing runs by itself after installing.
+ScriptIX 2.9.7 packages: the scriptix command, the full script runtime, the SCAP engine and the basic checks.
+Built from the 2.9.7 source on 2026-12-15. Run as root. Nothing runs by itself after installing.
 
-Debian, Ubuntu:                  dpkg -i scriptix_2.9.6-20261215.142105_all.deb
-RHEL, Rocky, Alma, Oracle, SUSE: rpm -Uvh scriptix-2.9.6-20261215.142105.noarch.rpm
-AIX 7.1 or newer, rpm:           rpm -Uvh scriptix-2.9.6-20261215.142105.aix6.1.noarch.rpm
-AIX, installp:                   sh scriptix-2.9.2540.861-aix.sh --install
-AIX .bff file (smit, NIM):       sh scriptix-2.9.2540.861-aix.sh
+Debian, Ubuntu:                  dpkg -i scriptix_2.9.7-20261215.162210_all.deb
+RHEL, Rocky, Alma, Oracle, SUSE: rpm -Uvh scriptix-2.9.7-20261215.162210.noarch.rpm
+AIX 7.1 or newer, rpm:           rpm -Uvh scriptix-2.9.7-20261215.162210.aix6.1.noarch.rpm
+AIX, installp:                   sh scriptix-2.9.2540.982-aix.sh --install
+AIX .bff file (smit, NIM):       sh scriptix-2.9.2540.982-aix.sh
 
 On AIX use the rpm or the installp one, not both.
 The .bff can only be made on AIX, so the -aix.sh file makes it there.
 
-What is inside (every server-side feature of 2.9.6):
+What is inside (every server-side feature of 2.9.7):
   scriptix scan | results | diff | export | status    check this server (changes nothing)
   scriptix preflight                                  readiness: privileges, integrity, disk, lock, tools
   scriptix apply NAME [--prod --ticket CHG...]        run a fixing script (snapshot first, rollback on failure)

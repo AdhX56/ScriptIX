@@ -2,7 +2,7 @@
 
 Nothing below has been run on AIX. Linux tests with dash/bash prove POSIX behaviour only; they are not AIX evidence.
 Run on a **non-production** LPAR first, as root, from a copy of the release zip. Record each result with the build id
-(`RELEASE_MANIFEST.json`, version 2.9.6) in `TEST_REPORT.md`. A step that cannot be run is "blocked", never "passed".
+(`RELEASE_MANIFEST.json`, version 2.9.7) in `TEST_REPORT.md`. A step that cannot be run is "blocked", never "passed".
 
 | # | Area | How | Pass when |
 |---|---|---|---|

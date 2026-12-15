@@ -1,4 +1,62 @@
-# ScriptIX 2.9.6 change report
+# ScriptIX 2.9.7 change report
+
+Last updated: 2026-12-15
+
+## Summary
+
+2.9.7 makes the importers read what people actually have: CIS benchmark PDFs in every layout seen so far, and the CIS compliance scan reports of Tenable scanners. It was prompted by two files: the CIS IBM AIX 7.1 Benchmark v2.0.0 (handled since the last 2.9.6 commit) and a Tenable Security Center compliance report in PDF, which 2.9.6 could not read at all. Neither file is part of the repository.
+
+## What changed and why
+
+1. **Fonts are measured, not guessed from their name.** The reader marked a line as code when more than half of its glyphs came from a font whose name matched `courier|mono|...|code`. *ArialUnicodeMS* contains "code", so nearly every line of the scan report was code. Now `ReadLines` collects, per font (subset prefix removed), the advance of every visible single glyph relative to its size; a font with at least 20 measured glyphs and 6 different letters is fixed pitch when 96 % of its advances are within 3 % of each other. The name is only used for a font with too little text to measure, and the pattern no longer matches *Unicode* or *Monotype*.
+2. **Headers and footers.** The old rule removed any non-code line in the top or bottom 12 % of a page whose text (digits ignored) appeared there on 30 % of the pages. Section labels such as *Remediation:* qualify in a long benchmark, so their sections vanished. The test corpus showed it: 4 of 35 recommendations were lost. Now a line is removed only when it is one of the two outermost lines of its page and the same text sits at the same height (4 pt buckets) on 30 % of the pages. The AIX 7.1 import is unchanged by this (207 recommendations, 158 checks, identical rules).
+3. **Watermarks, fake bold, reading direction.** Letters whose orientation differs from the page's dominant one are dropped (diagonal "Licensed to" or "Confidential" stamps). Glyphs repeated at almost the same position are kept once. Lines are formed along the page's reading direction, so a page set sideways is read in order.
+4. **Damaged input.** Lenient parsing and skipped missing fonts; a password-protected PDF gets its own message; when more than 30 % of the lines decode to private-use or control characters the import stops and suggests printing the PDF to a new one.
+5. **Compliance scan reports** (`Importers/ComplianceImporter.cs`). One reader for three sources: PDF lines, `.nessus` `cm:compliance-*` fields and CSV cells (Nessus "Description" in the `"NAME" : [RESULT]` form, Security Center "Plugin Output" in the `Check Name:` form). The Policy Value is split into its keys (`cmd`, `expect`, `not_expect`, `file`, `regex`...).
+   - `cmd` + `expect`: the command is the check, `expect` becomes the expected pattern (mode Regex).
+   - `cmd` + `not_expect`: `{ CMD; } 2>&1 | grep -E -e 'ERE'` must print nothing.
+   - `expect: ^Manual Review Required$`: a manual question with the command.
+   - `cmd: multiple line script`, file-content and composite checks: notes only (the report does not show what ran, or whether a match passes or fails).
+   - The audit command goes through the same "a check must only read" guard as CIS Audit sections.
+6. **Rebuilding wrapped commands.** A PDF report breaks lines at the margin wherever that falls and drops a space that lands on the break. For each copy the reader keeps the visible characters and the white space after each one, with "unknown" at a break of a full line. The report prints the command twice (`Policy Value: cmd:` and `Actual Value: The command '...' returned :`); because the prefixes differ, the breaks fall in different places, and each unknown gap of one copy is answered by the other. A gap that stays unknown means the command is not used as a check. On the real report both copies agreed.
+7. **PCRE to POSIX ERE.** `(?i)` (letters become `[aA]`, ranges get both cases), `\h \s \d \w` and their negations, `\b` (as `(^|[^[:alnum:]_])` or `([^[:alnum:]_]|$)`, which is equivalent for "is there a match"), `\A \z`, lazy quantifiers, `(?:`, and bracket expressions with `\]`, `\-`, `\\` and `\n` placed the way POSIX needs them. Look-around, back-references, `\n` outside a class, `\p{}` and possessive quantifiers return no translation, and the finding keeps the pattern in its notes.
+8. **System-change guard.** The file-write test now ignores quoted text (`--queryformat '... --> ...'` is not a redirect); a program name is also recognised right after `sh -c '` or `eval "`.
+9. **CIS layouts.** Headings without a status are accepted when *Profile Applicability* follows within three lines; labels are accepted without a colon when they are the whole line; in a PDF without any fixed-pitch font, `# command` lines of Audit and Remediation are the commands and such checks need review.
+
+## Verification
+
+- `tests/ScriptIX.ImportTests`: 120 checks, 0 failed. It found the header bug (item 2), a wrong case-insensitive range (`[aA-ca-c]`) and a too-wide quote rule in the system-change guard before release.
+- `tests-shell/t32_imported_patterns.py`: 11 translated patterns, each against matching and non-matching lines, through `grep -E` under `dash`: pass.
+- CIS IBM AIX 7.1 Benchmark v2.0.0 (the user's copy): 207 recommendations, 158 checks, rules identical before and after the reader changes.
+- A real Security Center compliance report in PDF (the user's, not in the repository; no details of it are recorded here): every failed and warning finding is read and the target OS is detected; the findings with a single audit command become manual or automatic checks, the rest are multi-line scripts or file checks that the PDF does not show. Before: nothing could be imported.
+- Full shell suite, build with 0 warnings, release files: see TEST_REPORT.md.
+
+## Files changed
+
+| File | Change |
+|---|---|
+| `src/ScriptIX.Core/Importers/CisPdfImporter.cs` | Text reader (font measurement, headers and footers, watermarks, fake bold, reading direction, damaged and protected files); CIS layouts; system-change guard |
+| `src/ScriptIX.Core/Importers/ComplianceImporter.cs` | New: compliance scan reports, command rebuild, PCRE to ERE |
+| `src/ScriptIX.Core/Importers/OtherImporters.cs` | Report detection; `.nessus` and CSV compliance findings through the new reader; `Plugin` id column |
+| `src/ScriptIX.Core/ViewModels/RulesViewModel.cs` | Reports open directly in the app |
+| `src/ScriptIX.Cli/Program.cs` | Reports in `validate` and `generate`; help text |
+| `src/ScriptIX.Core/ScriptIX.Core.csproj` | Version; internals visible to the import tests |
+| `tests/ScriptIX.ImportTests/Program.cs` | New: 120 import checks |
+| `tests-shell/t32_imported_patterns.py` | New: translated patterns through `grep -E` |
+| `packages/scriptix_2.9.7-20261215.162210_all.deb` | Rebuilt as 2.9.7 (server side unchanged) |
+| `packages/scriptix-2.9.7-20261215.162210.noarch.rpm` | Rebuilt as 2.9.7 |
+| `packages/scriptix-2.9.7-20261215.162210.aix6.1.noarch.rpm` | Rebuilt as 2.9.7 |
+| `packages/scriptix-2.9.2540.982-aix.sh` | Rebuilt as 2.9.7 (AIX fileset version) |
+| `CHANGELOG.md`, `README.md`, `docs/FEATURES.md`, `docs/GUIDE.md`, `docs/BUILD.md`, `docs/INSTALL.md`, `docs/REFERENCE.md` | Documentation |
+
+## Known limits
+
+- A scanned PDF (pictures of text) has no text to read; ScriptIX says so. OCR is not built in.
+- Report layouts of other scanners (Qualys, Rapid7, CIS-CAT HTML) are read as generic findings, not with their checks.
+- Tenable `.audit` policy files themselves are not imported yet.
+
+# Earlier: 2.9.6
+
 
 Last updated: 2026-12-15
 
