@@ -5,8 +5,8 @@
 <h1 align="center">ScriptIX</h1>
 
 <p align="center">
-  <b>Security hardening and compliance scanning for AIX, Linux and other UNIX servers</b><br>
-  CIS and SCAP checks, fixes with rollback, and audit-ready reports from one plain POSIX <code>sh</code> script.
+  <b>The shell script maker and server automation tool for AIX, Linux and UNIX</b><br>
+  Write or import commands, CIS benchmarks and SCAP content; get one verified POSIX <code>sh</code> script; run it on one server or hundreds; prove the result.
 </p>
 
 <p align="center">
@@ -39,27 +39,87 @@
 
 ## Overview
 
-ScriptIX turns a security baseline into a single script that you can review, run and prove. It has two components that can be used separately or together:
+ScriptIX is a **script maker** first. Type the commands you would run by hand, or import them from a CIS benchmark, a compliance scan report or SCAP content, and ScriptIX turns them into one portable shell script that runs the same way on AIX 4.1 and on today's Linux. The script checks itself, previews its changes, asks before it acts, backs up the configuration, logs every command and rolls back on failure. Then ScriptIX runs it for you on one server or a whole fleet and turns the results into a report.
+
+Use it for:
+
+- **AIX scripting.** Build ksh88-safe scripts for AIX 4.1 to 7.3 without bash, GNU tools or Python on the server, with native AIX helpers (`chsec`, `chuser`, `no -p`, SRC services) and installp packaging.
+- **Running scripts on many servers.** Your own commands, checks or changes on one server or hundreds, over SSH, through a jump host, or with no network at all.
+- **Applying CIS benchmarks.** Import the CIS PDF, pick Level 1 or Level 2, check and fix one server or many, and hand the auditor the evidence.
+- **Patch and vulnerability checks.** Check fileset, package and interim-fix levels against OVAL patch and CVE feeds, then roll out your own patch commands (`installp`, `emgr`, `dnf`, `yum`, `apt`, `zypper`) as a logged, verified script, server by server.
+- **Compliance scanning.** CIS and SCAP scans from Windows or on the server itself, daily if you like, with OpenSCAP-compatible results.
+- **Configuration backup and recovery.** Back up `/etc` and more, compare, and restore, on any UNIX.
+
+It has two components that can be used separately or together:
 
 | Component | Runs on | What it does |
 |---|---|---|
-| **ScriptIX for Windows** (`ScriptIX.exe`, `scriptix-cli.exe`) | Windows 10/11 | Imports a CIS benchmark (PDF), a CIS compliance scan report (Tenable Nessus or Security Center: PDF, `.nessus` or CSV), SCAP/XCCDF content, a rule table or your own command list; generates the check, fix and undo scripts; runs them over SSH on one or many servers; turns the results into PDF, Word, Excel, HTML, XCCDF or ARF reports. Nothing has to be installed on the servers. |
-| **The `scriptix` package** (`.deb`, `.rpm`, AIX `.rpm` and installp) | The server itself | An on-host scanner in the style of OpenSCAP: evaluates SCAP content, scans daily, remediates, scans other servers over SSH and ships evidence to a collector. No Windows needed. |
+| **ScriptIX for Windows** (`ScriptIX.exe`, `scriptix-cli.exe`) | Windows 10/11 | Turns your own commands, a CIS benchmark (PDF), a CIS compliance scan report (Tenable Nessus or Security Center: PDF, `.nessus` or CSV), SCAP/XCCDF content or a rule table into check, fix and undo scripts; runs them over SSH on one or many servers; turns the results into PDF, Word, Excel, HTML, XCCDF or ARF reports. Nothing has to be installed on the servers. |
+| **The `scriptix` package** (`.deb`, `.rpm`, AIX `.rpm` and installp) | The server itself | An on-host command in the style of OpenSCAP: runs your scripts and SCAP content, scans daily, remediates, runs scripts on other servers over SSH and ships evidence to a collector. No Windows needed. |
 
 Both components produce the same scripts, so a result is the same whichever way it was obtained.
 
 ## Key capabilities
 
-- **One portable script.** Generated scripts use only POSIX `sh` and POSIX tool options, from AIX 4.1 ksh88 to current Linux distributions. No bash, Python or agent on the target.
-- **Check before you change.** Every rule has a read-only check. Fixes preview with `--dry-run`, ask for confirmation, and record every change for `--undo`.
-- **Mandatory recovery snapshot.** Every modifying run snapshots the configuration (`/etc`, cron and selected paths) before its first change and rolls back automatically on failure.
-- **Production controls.** Change windows, change-ticket references, a disk-space gate, script integrity checks (SHA-256), optional RSA signatures, accepted-risk exceptions with expiry dates, and an audit trail that is also sent to syslog.
-- **Fleet operations.** A server list with groups, sudo, jump hosts and per-server SSH options; side-by-side results; staged rollouts that stop at the first failing server.
-- **Evidence you can hand to an auditor.** Results in CSV, JSON, XCCDF and ARF; reports in PDF, Word, Excel and HTML with your title, names and logo; verified copies of every run on a collector.
-- **Reads what you already have.** CIS benchmark PDFs in any of their layouts (prompted or not, old *Scored* style, commands in any font), and the compliance scan reports of Tenable scanners, whose audit commands become checks you can run again.
-- **Air-gapped servers.** A self-verifying hand-off folder you can carry on removable media or paste into a console (HMC, iDRAC, serial).
+### Script maker
 
-See the [feature reference](docs/FEATURES.md) for the complete list.
+- **Your commands become a production script.** One command per line, in the app or a text file. Name a step with a `#` line, and say what a good result looks like with `## expect:`, `## expect-regex:`, `## expect-not:` or `## expect-rc:`. Limit a step to one OS with `## os: aix`, give it a time limit with `## timeout:`.
+- **Three scripts from one list:** an *apply* script, a read-only *check* script, and an *undo* script when fixes have undo commands.
+- **One portable script.** Only POSIX `sh` and POSIX tool options, from AIX 4.1 ksh88 to current Linux, Solaris, HP-UX and BSD. No bash, Python or agent on the target. **AIX Strict** and **MAX Compatibility** modes reject anything that would not run on the target you name.
+- **Safe helpers for fixes:** `setcfg` (tests `sshd -t` before saving), `sysctl_set`, `fperm`, `fowner`, `line_add`, `line_del`, `svc_disable` (systemd, SysV, AIX SRC and inittab, Solaris SMF, BSD rc), `aix_chsec`, `aix_chuser`, `aix_no`. Each one is idempotent, backs up first and records how to undo.
+- **Built-in options on every script:** `--selftest`, `--verify` (SHA-256), `--dry-run`, `--preflight`, `--only` / `--skip`, `--timeout`, `--stop-on-fail`, `--ticket`, `--undo`, and live progress for long commands.
+- **Package your scripts.** Put your own scripts inside a `.deb`, `.rpm`, AIX `.rpm` or AIX installp fileset (`.bff`, for smit and NIM) with a `scriptix` command to list, run, schedule and undo them.
+
+### Run on one server or a fleet
+
+- **Run over SSH** with Windows' own `ssh` (or PuTTY): user, port, key, sudo, jump hosts (an HMC works), per-server SSH options for old AIX, and a choice of copy method (ssh pipe, scp, old scp, sftp, rsync).
+- **Server list** with groups; **Run on ticked**; **staged rollouts** that stop at the first failing server; **side-by-side** results, one column per server.
+- **Copy ready to paste** into a terminal you already have open: it writes the script, checks its SHA-256 and runs `--dry-run`, with no file copy.
+- **No network path?** A self-verifying hand-off folder for a USB stick or share, paste-in parts for a console only (HMC virtual terminal, iDRAC, iLO, serial) that detect dropped characters, or let the server download it once from this PC.
+- **Email** the scripts with their checksums and run instructions as a draft in your own mail app.
+- **On the server:** `scriptix ssh` runs your check or apply scripts on other servers, with nothing installed there; `scriptix schedule daily 02:30` scans every day.
+
+### CIS benchmarks and compliance
+
+- **CIS benchmark PDFs** in any layout (prompted or not, old *Scored* style, commands in any font): every recommendation becomes a rule with its audit, fix, level and section. Pick Level 1 or Level 2, a chapter, or *Automated only*.
+- **Compliance scan reports** from Tenable Nessus and Security Center (PDF, `.nessus`, CSV): every failed finding becomes a rule, and the scanner's own audit command becomes a check you can run again.
+- **Other findings** (STIG or vendor PDFs, Lynis, scanner CSV exports) become rules to review.
+- **Fix failed** builds a script for just the rules that failed. **Compare** shows what changed between two scans.
+- **Exceptions** for accepted risks, with a reason and an expiry date.
+
+### SCAP and OpenSCAP compatibility
+
+- Data streams, XCCDF, OVAL and CVE files, profiles and tailoring, compiled into the script and evaluated by a small `awk` engine: the server needs neither `oscap` nor bash.
+- Matches `oscap` 1.3.9 rule for rule on the SCAP Security Guide content it was compared with.
+- Security guides, fixes exported as Bash, Ansible, Puppet, Kubernetes, Kickstart and more, CVSS scores, content checks.
+- OVAL tests for AIX filesets, `oslevel`, `no` tunables and interim fixes, as well as Linux packages, files, services and kernel settings.
+
+### Safety for production
+
+- **Check before you change.** Checks only read. Fixes preview with `--dry-run` and ask for confirmation.
+- **Mandatory recovery snapshot.** Every run that changes something first snapshots `/etc`, cron and any paths you add, and verifies the copy; it refuses to start if it cannot.
+- **Automatic rollback** on a failed command or a failed health check (`--health-cmd`), and a **keep-or-revert window** that undoes the change unless you confirm it from a second login.
+- **Production controls:** Production mode with host confirmation, change-ticket references, change windows, a disk-space gate, one run at a time per server, script integrity checks (SHA-256), optional RSA signatures, and an audit trail that is also sent to syslog.
+- Secrets are masked in logs, and every value you type is single-quoted in the script.
+
+### Reports and evidence
+
+- **Results** with pass rate, score, failures and the evidence for each rule; answers for manual questions.
+- **Export** to PDF, Word, Excel, HTML, Markdown, text, CSV, JSON, XCCDF and ARF, with your title, names, organization, notes, logo and pictures.
+- Verified copies of every run on a **collector**, and a machine-readable summary for your own tools.
+
+### Backup and recovery
+
+- A separate **Backup & Recovery** workspace: back up all of `/etc` or chosen categories (security and PAM, network, services, cron, package state) and your own paths.
+- `backup`, `verify`, `diff` (added, removed and changed files, line by line) and `restore`, with a preview first and a backup before restoring.
+
+### Interfaces
+
+- A Windows app with a guided first-start tour, drag and drop for every file type, and a built-in step-by-step guide.
+- `scriptix-cli` for every step from the command line: generate, validate, report, compare, package, hand-off, SCAP tools.
+- The `scriptix` command on Linux and AIX servers: scan, results, diff, apply, undo, snapshot, restore, preflight, audit, ssh, schedule.
+
+See the [feature reference](docs/FEATURES.md) for the details of each one.
 
 ## Download and install
 

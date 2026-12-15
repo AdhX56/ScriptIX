@@ -1,6 +1,6 @@
 # ScriptIX feature reference
 
-A tour of every capability, grouped by task. For a guided walkthrough with pictures see [GUIDE.md](GUIDE.md); for every option and file format see [REFERENCE.md](REFERENCE.md).
+ScriptIX is a shell script maker and server automation tool for AIX, Linux and UNIX: it turns your own commands, CIS benchmarks, compliance scan reports and SCAP content into one verified POSIX script, runs it on one server or a fleet, and reports the result. This is a tour of every capability, grouped by task. For a guided walkthrough with pictures see [GUIDE.md](GUIDE.md); for every option and file format see [REFERENCE.md](REFERENCE.md).
 
 ## Build and start
 
