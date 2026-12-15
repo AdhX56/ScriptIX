@@ -21,6 +21,7 @@ public sealed class TutorialViewModel : ObservableObject
         new("2", "Get it on the server", "Copy ready to paste into your SSH session, Run over SSH, Save .sh, or Email it. Always --dry-run first.", MainViewModel.TabScript),
         new("3", "Many servers", "Save your servers here once. Scan them, install the scriptix package, and see their results side by side.", MainViewModel.TabServers),
         new("4", "See what happened", "Open the results_*.csv, add your names and logo, export it as PDF, Word or Excel, or fix only what failed.", MainViewModel.TabResults),
+        new("B", "Backup and recovery", "Create a standalone configuration backup kit, compare snapshots file by file, and preview or apply a restore. Backup is independent from normal script runs.", MainViewModel.TabBackup),
         new("?", "You're set", "Every option and marker is on the Help page. You can replay this intro there.", MainViewModel.TabHelp),
     };
 
@@ -34,7 +35,7 @@ public sealed class TutorialViewModel : ObservableObject
         this.files = files;
         this.goToTab = goToTab;
         this.seenPath = seenPath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScriptIX", "intro_seen");
+            global::ScriptIX.AppPaths.DataDir, "intro_seen");
         NextCommand = new RelayCommand(() => { if (IsLast) Finish(); else Index++; }, () => visible);
         BackCommand = new RelayCommand(() => Index--, () => index > 0);
         SkipCommand = new RelayCommand(Finish, () => visible);   // Esc closes it only while it is open

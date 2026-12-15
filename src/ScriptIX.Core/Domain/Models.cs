@@ -7,7 +7,7 @@ namespace ScriptIX;
 public static class AppInfo
 {
     public const string Name = "ScriptIX";
-    public const string Version = "2.6.1";
+    public const string Version = "2.9.6";
     public const string Tagline = "Hardening scripts for Linux & AIX";
 }
 
@@ -27,7 +27,26 @@ public sealed record ScriptItem(string Id, string Title, string Severity, string
                                 string Expected, string Command, int Timeout = 0, string Shell = "sh", string Data = "");
 
 public sealed record ScriptOptions(string Kind, bool StopOnFail = false, bool RequireRoot = true,
-                                   int TimeoutSeconds = 60, bool Redact = true, bool ReadOnly = false);
+                                   int TimeoutSeconds = 60, bool Redact = true, bool ReadOnly = false,
+                                   bool AixStrict = false, bool MaxCompatibility = false, string MaxCompatibilityProfile = "Auto",
+                                   bool Verbose = true);
+
+/// <summary>
+/// Mandatory recovery safety baked into every modifying apply script. Snapshots and
+/// failure-triggered rollback are enabled by default; only read-only scripts omit them.
+/// </summary>
+/// <param name="Snapshot">copy the config files and record the system state before the first change</param>
+/// <param name="Prod">production guard: type the host name, stop at the first failure, health check with rollback</param>
+/// <param name="Rollback">off, fail (any failed command or failed health check) or health (failed health check only)</param>
+/// <param name="ConfirmSeconds">safety window: roll back unless someone confirms from a second login in time; 0 = none</param>
+/// <param name="HealthCommand">an extra command that must exit 0 after the changes, or ""</param>
+/// <param name="SnapshotPaths">extra absolute paths for the snapshot, separated by commas, or ""</param>
+public sealed record SafetyOptions(bool Snapshot = true, bool Prod = false, string Rollback = "fail",
+                                   int ConfirmSeconds = 0, string HealthCommand = "", string SnapshotPaths = "")
+{
+    public static readonly string[] RollbackModes = { "off", "fail", "health" };
+    public bool IsDefault => this == new SafetyOptions();
+}
 
 /// <summary>What to generate: the app keeps these so the script can be rebuilt when options change.</summary>
 public sealed record ScriptJob(string FileName, string Kind, IReadOnlyList<ScriptItem> Items,
@@ -139,6 +158,13 @@ public sealed class RuleItem : ObservableObject
     public string ReviewReason { get => reviewReason; set { if (Set(ref reviewReason, value ?? "")) Refresh(); } }
     string reviewReason = "";
 
+    /// <summary>The chapter of the benchmark this rule is in, like "1.1.1 Filesystem Kernel Modules". Used by Select by chapter.</summary>
+    public string Chapter { get; set; } = "";
+    /// <summary>The profile text of the benchmark, like "Level 1 - Server". Used by Select by level.</summary>
+    public string Level { get; set; } = "";
+    /// <summary>"Automated", "Manual" or "" when the source does not say.</summary>
+    public string Assessment { get; set; } = "";
+
     /// <summary>The benchmark's own rule id (the ID column shows the short one).</summary>
     public string FullId { get; set; } = "";
     /// <summary>The compiled OVAL check the engine runs (see OvalCompiler).</summary>
@@ -155,7 +181,8 @@ public sealed class RuleItem : ObservableObject
     {
         Id = id, Title = title, Target = target, Severity = severity, Command = command, Mode = mode, Expected = expected,
         Remediation = remediation, Undo = undo, Shell = shell, Notes = notes, ReviewReason = reviewReason,
-        FullId = FullId, Oval = Oval, CheckGap = CheckGap, ManualCheck = ManualCheck, CheckShell = checkShell
+        FullId = FullId, Oval = Oval, CheckGap = CheckGap, ManualCheck = ManualCheck, CheckShell = checkShell,
+        Chapter = Chapter, Level = Level, Assessment = Assessment
     };
 
     [JsonIgnore] public bool InProfile { get => inProfile; set => Set(ref inProfile, value); }
@@ -227,7 +254,7 @@ public static class Helpers
         new("fowner OWNER[:GROUP] FILE", "Set the owner of a file."),
         new("line_add FILE LINE", "Add an exact line if it is missing."),
         new("line_del FILE REGEX", "Remove the lines that match an extended regex."),
-        new("svc_disable NAME", "Stop and disable a service: systemd/SysV on Linux, SRC + rc.tcpip on AIX, SMF on Solaris, rc.conf on FreeBSD, rcctl on OpenBSD."),
+        new("svc_disable NAME", "Stop and disable a service: systemd/SysV on Linux; supported SRC startup entries in AIX inittab or /etc/rc.tcpip; SMF on Solaris; rc.conf on FreeBSD; rcctl on OpenBSD. Unknown AIX startup mechanisms are reported as unsupported."),
         new("aix_chsec FILE STANZA ATTR VALUE", "AIX: set a stanza attribute, e.g. aix_chsec /etc/security/user default minlen 8."),
         new("aix_chuser ATTR=VALUE USER", "AIX: set a user attribute, e.g. aix_chuser rlogin=false root."),
         new("aix_no OPTION VALUE", "AIX: set a network tunable now and after reboot (no -p), e.g. aix_no ipsrcrouteforward 0."),

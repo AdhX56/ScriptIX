@@ -115,43 +115,70 @@
           <ComboBox DockPanel.Dock="Left" Width="160" ItemsSource="{Binding Groups}" SelectedItem="{Binding Group}" AutomationProperties.Name="Group shown" Margin="0,0,10,0"/>
           <Button DockPanel.Dock="Left" Content="Tick all" Command="{Binding TickAllCommand}" ToolTip="Ticks every server shown, or unticks them when all are ticked"/>
           <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="Take off the list" Command="{Binding RemoveCommand}" Margin="0" ToolTip="Takes the ticked servers off this list. Nothing is changed on them."/>
+          <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="Ask copy method again" Command="{Binding ForgetTransferCommand}" Margin="0,0,8,0" ToolTip="Forgets the saved copy method of the ticked servers, so you are asked again at the next run."/>
           <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="Stop waiting" Command="{Binding StopWaitingCommand}" ToolTip="When you closed the ssh window before it finished"
                   Visibility="{Binding IsWaiting, Converter={StaticResource BoolToVis}}"/>
           <TextBlock/>
         </DockPanel>
         <DataGrid ItemsSource="{Binding VisibleServers}" SelectedItem="{Binding Current}" AutomationProperties.Name="Servers" IsReadOnly="True">
           <DataGrid.Columns>
-            <DataGridTemplateColumn Width="40">
+            <DataGridTemplateColumn Width="52">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate><CheckBox IsChecked="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" AutomationProperties.Name="{Binding Host}"/></DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="SERVER" Width="*" MinWidth="120" SortMemberPath="Host">
+            <DataGridTemplateColumn Header="SERVER" Width="160" MinWidth="120" SortMemberPath="Host">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate><TextBlock Text="{Binding Host}" Style="{StaticResource CellMono}" ToolTip="{Binding Host}"/></DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="GROUP" Width="84" SortMemberPath="Group">
+            <DataGridTemplateColumn Header="GROUP" Width="92" SortMemberPath="Group">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate><TextBox Style="{StaticResource EditBox}" Text="{Binding Group, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Group"/></DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="USER" Width="80" SortMemberPath="User">
+            <DataGridTemplateColumn Header="USER" Width="88" SortMemberPath="User">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate><TextBox Style="{StaticResource EditBox}" Text="{Binding User, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="User"/></DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="PORT" Width="60" SortMemberPath="Port">
+            <DataGridTemplateColumn Header="PORT" Width="74" SortMemberPath="Port">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate><TextBox Style="{StaticResource EditBox}" Text="{Binding Port, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Port"/></DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="SUDO" Width="62" SortMemberPath="Sudo">
+            <DataGridTemplateColumn Header="SUDO" Width="74" SortMemberPath="Sudo">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate><CheckBox IsChecked="{Binding Sudo, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" AutomationProperties.Name="Use sudo"/></DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="KEY FILE" Width="84" SortMemberPath="KeyFile">
+            <DataGridTemplateColumn Header="COPY BY" Width="100" SortMemberPath="TransferText">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate><TextBlock Text="{Binding TransferText}" VerticalAlignment="Center" Margin="6,0" TextTrimming="CharacterEllipsis"
+                                         ToolTip="How the script is copied to this server. Ask = you are asked at every run. Press Ask again to forget a saved choice."/></DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="JUMP HOST" Width="110" SortMemberPath="Jump">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate><TextBox Style="{StaticResource EditBox}" Text="{Binding Jump, UpdateSourceTrigger=LostFocus}" ToolTip="Go through a bastion first, like ops@bastion or ops@bastion:2222. Several hops: separate with commas. Empty = direct." AutomationProperties.Name="Jump host"/></DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="SSH OPTIONS" Width="120" SortMemberPath="Options">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate><TextBox Style="{StaticResource EditBox}" Text="{Binding Options, UpdateSourceTrigger=LostFocus}" ToolTip="For old servers, like HostKeyAlgorithms=+ssh-rsa KexAlgorithms=+diffie-hellman-group14-sha1" AutomationProperties.Name="SSH options"/></DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="CLIENT" Width="122" SortMemberPath="ClientName">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <ComboBox MinWidth="98" SelectedValue="{Binding ClientName, UpdateSourceTrigger=PropertyChanged}" SelectedValuePath="Content" AutomationProperties.Name="Program that connects"
+                            ToolTip="OpenSSH is built into Windows. PuTTY (plink, pscp) is for PCs that have PuTTY and no OpenSSH; it has no jump host or options here.">
+                    <ComboBoxItem Content="OpenSSH"/><ComboBoxItem Content="PuTTY"/>
+                  </ComboBox>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="KEY FILE" Width="100" SortMemberPath="KeyFile">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate><TextBox Style="{StaticResource EditBox}" Text="{Binding KeyFile, UpdateSourceTrigger=LostFocus}" ToolTip="{Binding KeyFile}" AutomationProperties.Name="Key file"/></DataTemplate>
               </DataGridTemplateColumn.CellTemplate>

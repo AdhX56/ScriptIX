@@ -132,12 +132,42 @@ public sealed class Packages
         Run
         .B scriptix help
         for the list of commands.
+        .PP
+        Before changing a server, run
+        .B scriptix preflight
+        (privileges, script integrity, disk space, lock, tools; read\-only). Runs that change a server take a snapshot first,
+        can roll back on failure and keep an audit trail:
+        .B scriptix audit
+        shows who ran what, and the same lines go to syslog.
+        .B scriptix summary
+        prints the last run as JSON. Use
+        .B \-\-ticket
+        REF to record a change ticket, and
+        .B \-\-no\-syslog
+        to keep the events out of syslog.
+        .PP
+        .B scriptix exceptions
+        keeps the accepted risks: a rule with an exception is skipped, with owner and reason logged, until its date.
+        .B scriptix ship
+        DEST (or
+        .B \-\-ship
+        DEST on scan and ssh) also sends the reports and logs to another server or folder; the originals stay and snapshots are never sent.
+        .B \-\-window
+        HH:MM\-HH:MM refuses changes outside a change window.
+        .B scriptix ssh \-\-apply
+        stops after the first server that fails (\-\-max\-fail N, \-\-continue\-on\-fail).
         .SH EXAMPLES
         .nf
         scriptix info FILE.xml
         scriptix eval \-\-profile cis_level1_server \-\-report report.html FILE.xml
         scriptix add FILE.xml \-\-profile cis_level1_server \-\-name cis
         scriptix ssh root@web1
+        scriptix preflight
+        scriptix apply NAME \-\-prod \-\-ticket CHG0012345
+        scriptix exceptions add ID \-\-until 2027\-03\-31 \-\-reason "legacy app"
+        scriptix scan \-\-ship backup@collector:/reports
+        scriptix audit
+        scriptix summary
         scriptix schedule daily 02:30
         .fi
         .SH FILES
@@ -367,7 +397,7 @@ public sealed class Packages
 
     /// <summary>
     /// A .bff is an AIX "backup" archive whose header checksum is not documented, so AIX's own backup command writes it:
-    /// this script holds the files and control files, and makes the .bff (or installs it) on any AIX 7.1 or newer.
+    /// this script holds the files and control files, and makes the .bff (or installs it) on AIX 4.1 or newer when the native package tools are present.
     /// </summary>
     public string AixInstaller()
     {
@@ -378,7 +408,7 @@ public sealed class Packages
             .Select(g => (Dir: g.Key.TrimEnd('/'), N: g.Sum(f => Math.Max(8, (f.Data.Length + 4095) / 4096 * 8)))).ToList();   // 4 KB pieces, in 512-byte blocks
         var sizes = string.Concat(blocks.Select(b => $"{b.Dir} {b.N}\n")) + "/usr/lib/objrepos 8\n";
         var inst = 8 + (list.Count * 400 + 4095) / 4096 * 8;
-        var lppName = $"4 R I {Name} {{\n{Fileset} {Vrmf} 01 N U en_US ScriptIX checks and hardening\n[\n*prereq bos.rte 7.1.0.0\n%\n{sizes}INSTWORK {inst} {inst}\n%\n%\n%\n]\n}}\n";
+        var lppName = $"4 R I {Name} {{\n{Fileset} {Vrmf} 01 N U en_US ScriptIX checks and hardening\n[\n*prereq bos.rte 4.1.0.0\n%\n{sizes}INSTWORK {inst} {inst}\n%\n%\n%\n]\n}}\n";
         var inventory = string.Concat(list.Select(f =>
             $"{f.Clean}:\n          owner = root\n          group = system\n          mode = {Convert.ToString(f.Mode, 8)}\n          type = {(f.IsDir ? "DIRECTORY" : "FILE")}\n" +
             $"          class = apply,inventory,{Fileset}\n" + (f.IsDir ? "" : "          size = VOLATILE\n          checksum = VOLATILE\n") + "\n"));

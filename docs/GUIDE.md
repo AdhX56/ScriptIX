@@ -1,6 +1,6 @@
 # ScriptIX, step by step
 
-For people who have never used it. You need no Linux knowledge to start. Do the steps in order and read the short notes.
+A task-based walkthrough of ScriptIX, from the first start to a signed-off report. No Linux experience is assumed; each section stands on its own, so skip what you already know.
 
 **The three rules**
 
@@ -50,11 +50,21 @@ After the scan: read the results (15), fix (16), prove it is fixed (17), make a 
 
 ### Start the app
 
-1. Right-click the zip file > **Extract All…**. Don't run it from inside the zip.
-2. Open the folder `ScriptIX`, then `dist`, and double-click **ScriptIX.exe**.
-3. If Windows says *"Windows protected your PC"*: the app is not signed. If you got the zip from a place you trust, press **More info**, then **Run anyway**.
-4. If Windows asks for **.NET**: press the link, install the **.NET 8 Desktop Runtime (x64)**, and start ScriptIX again.
-5. A short intro opens. Press **Next** through it. You can see it again in **Help > Replay intro**.
+Download one of these from the Releases page of the ScriptIX repository on GitHub (installation details: `docs/INSTALL.md`):
+
+| Edition | File | Use it when |
+|---|---|---|
+| **Setup** | `ScriptIX-<version>-setup-win-x64.exe` | You want Start menu shortcuts, an uninstaller and, optionally, `scriptix-cli` on the PATH. No administrator rights needed. |
+| **Portable** | `ScriptIX-<version>-portable-win-x64.zip` | You can't install software, or you want to carry ScriptIX on a USB stick. Settings stay in a `data` folder next to the exe. |
+| **Source** | `Source code (zip)` | You want to build it yourself (`docs/BUILD.md`). |
+
+Neither edition needs the .NET runtime.
+
+1. **Setup:** run the setup and follow the wizard. **Portable:** right-click the zip > **Extract All…**, then open the folder and double-click **ScriptIX.exe** (don't run it from inside the zip).
+2. If Windows says *"Windows protected your PC"*: the app is not code-signed. If you downloaded it from the official Releases page, press **More info**, then **Run anyway**.
+3. A short intro opens. Press **Next** through it. You can see it again in **Help > Replay intro**.
+
+![The intro on first start](images/welcome.png)
 
 The pages are on the left, numbered in the order you use them: **1 Rules**, **2 Script**, **3 Servers**, **4 Results**.
 
@@ -131,17 +141,17 @@ This scans the small Linux, not Windows. ScriptIX does not scan Windows.
 
 Nothing is installed on the server.
 
-![The Rules page with the examples](img/rules.png)
+![The Rules page with the examples](images/rules.png)
 
 1. Page **1 Rules**. Press **Open rules file…** and pick your SCAP file or CIS PDF, or press **Try the examples**.
 2. If the file has profiles, pick one in the **Profile** box, for example *Level 1 Server*.
 3. Press **Check only** (3 in the picture). Page 2 opens with the script `scriptix_check.sh`.
 
-![With a SCAP file: pick the profile first](img/rules-scap.png)
+![With a SCAP file: pick the profile first](images/rules-scap.png)
 
 4. Page **2 Script**: press **Run over SSH…**.
 
-![Run over SSH](img/ssh.png)
+![Run over SSH](images/run-over-ssh.png)
 
 5. Fill in:
    - **1 Servers**: the name, for example `web01`. Several: put spaces or commas between them.
@@ -160,12 +170,12 @@ A user that is not root and has no sudo can scan too, but rules that need root a
 1. Make the check script as in section 5, steps 1 to 3.
 2. Page **3 Servers**: press **Add servers…**.
 
-![Add servers](img/servers-add.png)
+![Add servers](images/servers-add.png)
 
 3. Type the names with spaces or commas between them, a **Group** if you like (for example `AIX`), the **User**, and **Use sudo** if it is not root. Press **Add**. Passwords are never saved.
 4. Tick the servers, or press **Tick all** (1). Pick `scriptix_check.sh` in the box (2) and press **Run on ticked** (3).
 
-![Servers page after a scan](img/servers.png)
+![The Servers page with five servers](images/servers.png)
 
 5. The black window does one server after the other and asks for each password. With key files it does not ask.
 6. Each row shows passed ✓, failed ✕, skipped –. Press **Results** (4) to open one.
@@ -177,7 +187,7 @@ Closed the black window too early? Press **Stop waiting** and run it again.
 
 Good with PuTTY, or when you are already logged in to the server.
 
-![The Script page](img/script.png)
+![The Script page](images/script.png)
 
 1. Make the script as in section 5, steps 1 to 3. On page **2 Script**, select it and press **Copy ready to paste** (1).
 2. In the SSH window, be root (`sudo -s`) and go to a folder you want, for example `cd /root`.
@@ -224,7 +234,7 @@ sh scriptix_check.sh -y
 
 **Email it to someone**
 
-![Email](img/email.png)
+![Email](images/email.png)
 
 1. Page **2 Script**: press **✉ Email…**.
 2. Type the address (1), or leave it for later. **Fill in for me** (2) writes the text with the steps.
@@ -235,7 +245,7 @@ sh scriptix_check.sh -y
 
 The package puts the `scriptix` command on a server. Then the server can scan itself, every day too, without Windows.
 
-![The package panel](img/package.png)
+![The package panel](images/package.png)
 
 **From Windows**
 
@@ -368,7 +378,7 @@ scriptix diff
 
 ## 13. Your own commands
 
-![My own commands](img/commands.png)
+![My own commands](images/own-commands.png)
 
 1. Page **1 My own commands**. Type one command per line. Press **Example** to see some, or **Import .txt / .sh…** (1).
 2. Say what you expect at the end of the line:
@@ -410,7 +420,7 @@ They show the profiles, make a check script, make reports from a results file, a
 
 ## 15. Read the results
 
-![The Results page](img/results.png)
+![The Results page](images/results.png)
 
 Click a row to see the command, what was expected, and what came out.
 
@@ -473,6 +483,36 @@ scriptix eval --profile cis_level1_server --remediate
 
 A script that you made in the app and added with `scriptix add` can be put back with `scriptix undo`.
 
+## 16b. Production servers: mandatory pre-change snapshot and rollback
+
+![The Backup & Recovery workspace](images/backup.png)
+
+Think of it as a seat belt: every modifying apply, undo or restore operation takes a fresh configuration snapshot before its first change. This is independent of the standalone Backup & Recovery workspace and cannot be disabled with a checkbox or `-y`.
+
+1. **Preview.** App: Script page, press Preview. Server: `sh scriptix_X.sh --dry-run`. Read-only scans and dry runs do not create snapshots.
+2. **Apply.** Run the generated modifying script normally. Before the first change, ScriptIX snapshots the full `/etc` configuration tree, the detected platform cron configuration, and any additional absolute paths selected by the operator. It also records system-state information and creates a per-run change report with added, removed, modified and line-level changes where `diff` is available. If it cannot enumerate, copy and verify the configured snapshot files, the operation stops before making changes.
+3. **Production guard.** App: tick Production mode. Server: `sh scriptix_X.sh --prod`. Production mode identifies the target host and stops at the first failure. Automatic rollback defaults to `fail` (failed command or failed health check); `health` limits rollback to failed health checks only.
+4. **Rollback.** On an eligible failure, ScriptIX restores the captured configuration files and recorded helper changes. It deliberately leaves untracked new files alone during automatic rollback to avoid deleting files created concurrently by an administrator or daemon. Packages, running processes, databases and application data may need their own application-consistent backup and recovery plan.
+5. **Undo and restore.** `--undo MANIFEST` and `--restore-snapshot DIR` also take a fresh pre-operation snapshot before changing anything. This lets you recover the current state if the requested undo or restore fails.
+6. **Standalone snapshot or backup.** To take a snapshot without changing the system: `sh scriptix_X.sh --snapshot-only`. This is still available when you just want a separate backup.
+7. **Extremely risky opt-out.** To disable the mandatory snapshot for one run, pass `--no-snapshot` and type the exact uppercase word `YES` twice in separate target-side prompts. `-y` cannot bypass this. Without an interactive terminal, ScriptIX keeps the snapshot enabled. Disabling automatic rollback (`--rollback off`) requires its own separate two-YES confirmation; the snapshot remains enabled.
+8. **Keep-or-revert window** (optional). Server: `sh scriptix_X.sh --keep` to keep or `--revert` to roll back. If nobody confirms within the configured window, ScriptIX rolls back automatically.
+
+## 16c. Servers you cannot ssh into (air-gapped or behind a bastion)
+
+ScriptIX never needs a network path of its own to the server. Pick what fits:
+
+1. **Through a bastion.** Servers list, column JUMP HOST: `ops@bastion`. ssh asks for each password in the console window.
+2. **Old servers.** If ssh says "no matching host key type" or "no matching key exchange method", fill SSH OPTIONS with `HostKeyAlgorithms=+ssh-rsa` and/or `KexAlgorithms=+diffie-hellman-group14-sha1`.
+3. **PuTTY instead of OpenSSH.** Column CLIENT. It asks for the password more than once.
+4. **Carry it.** Script page, Without SSH. Choose the size of the paste parts, then pick a folder. Copy the new folder to a USB stick or share. On the server, as root: `cd` into it and run `sh run.sh`. Bring `results_*.csv` back and drop it on ScriptIX.
+5. **Paste it into a console.** In the same folder, open `paste/paste_01_of_NN.txt`, copy all, paste into the console, wait for the prompt, then the next. The last part checks everything. If it says damaged, paste again from part 1 (smaller parts help). Then `sh run.sh`.
+6. **Let the server download it.** Answer yes to "Let the servers download these files from this PC". A window prints the commands to type on the server.
+
+![Without SSH: one folder to carry or paste](images/offline-handoff.png)
+
+Every route verifies the file (size and SHA-256) before anything runs, and the script itself still asks before it changes anything and takes its config backup first (section 16b).
+
 ## 17. Prove that it is fixed
 
 A report shows the moment of the scan. It does not change by itself after a fix. So:
@@ -488,6 +528,9 @@ On the server, `scriptix diff cis` shows the same.
 ## 18. Make the report
 
 1. Page **4 Results**: press **Report details…**. Give it a title, your names, your organization, a logo, pictures and notes.
+
+![Report details](images/report-details.png)
+
 2. Press **Export ▾** (1) and pick one:
 
 | Format | For |
@@ -500,6 +543,55 @@ On the server, `scriptix diff cis` shows the same.
 | **All formats…** | Everything in one folder. |
 
 On the server: `scriptix report NAME` makes the HTML page. `--results F.xml` and `--results-arf F.xml` make XCCDF and ARF, `--csv F` the rows. PDF, Word and Excel are only in the app: bring the CSV or XML to Windows and open it there.
+
+## 18b. Keep a verified copy of every run on a collector
+
+A **collector** is a server or a shared folder that receives a copy of each run's reports and logs, so the evidence survives even if the scanned server is lost. The copy is checked at the collector (size and SHA-256), nothing is ever overwritten, and the originals stay where they are. Snapshots and backups are never sent.
+
+**Set it up once**
+
+1. App: page **4 Results**, press **Send copies…**. Press **New destination**.
+   Server: nothing to set up; the options are on the command line (see "Send one run now" below).
+2. Type a name and the destination: `backup@collector.example.com` (ssh key login, optional `:PORT`) or a folder as the server sees it, such as `/mnt/reports`.
+   Server: `--collect backup@collector.example.com` or `--collect /mnt/reports`.
+3. Tick what to send: reports, results table, summary, run log, audit trail, debug files, change report. The picture below the tick boxes says in words what will happen.
+   Server: `--collect-files summary,csv,audit` **before** the `--collect` it belongs to.
+4. Optional: customer or group, base folder, the ssh key and known_hosts file **on the server**, "send only when something failed".
+   Server: `--collect-group ACME --collect-dir Evidence --collect-key /root/.ssh/collect --collect-known-hosts /root/.ssh/known_hosts --collect-when fail`.
+5. Press **Save destination**. Destinations that are switched on are added to every run you start from **Run over SSH…**.
+   Server: put the same options on the script, or use `scriptix collect` after a run.
+
+![Send copies of the reports](images/send-copies.png)
+
+**Before the run: is it going to work?**
+
+1. App: **Run over SSH…** with the Run arguments `--preflight`. The readiness report has one row for each collector.
+   Server: `sh SCRIPT --preflight --collect backup@collector` (or `scriptix preflight`). It runs a harmless `true` over ssh and writes nothing at the collector.
+
+**Send one run now (or again)**
+
+1. App: nothing to do; each run sends at its end. The state of the last delivery is on **Send copies…**, under *Last delivery of the open results*.
+   Server: `scriptix collect NAME --to DEST --include csv,summary` (several `--to` allowed, each with its own `--include`).
+2. If a destination failed: fix the cause (the reason is shown in words), then
+   App: copy the retry command with **Copy the retry command** and run it on the server.
+   Server: `scriptix collect --retry` (only the destinations that failed are tried again; nothing is scanned again).
+3. See what was sent: `scriptix collect --status`.
+
+**What you get at the collector**
+
+`BASE/[GROUP/]HOST/YYYY/MM/DD/RUN-YYYYMMDD_HHMMSS/` with the chosen files and `manifest.json` (run id, host, version, operator, categories, and each file with size and SHA-256). Sending the same run twice changes nothing. If a different copy of the same run is already there, it is **not overwritten**: the delivery is reported as a conflict.
+
+**If it says...**
+
+| Message | Meaning and what to do |
+|---|---|
+| host key not trusted or CHANGED | Nothing was sent. Check that the collector is the right machine, then `ssh-keygen -R HOST` and connect once yourself. ScriptIX never accepts an unknown host key by itself. |
+| login refused (permission denied) | Wrong user or key: `--collect-key`. |
+| the collector is out of disk space | Free space there; then retry. The partial upload is removed. |
+| no SHA-256 tool on this server | The copy cannot be proven, so it is refused. `--collect-allow-unverified` accepts a size-only check, and says so in the status. |
+| a different or damaged collection already exists | Not overwritten. Look at that folder; the run id is unique to one run. |
+
+Exit code **6** means the run itself is finished but at least one copy is still undelivered; the run's own result is unchanged and the files are safe on the server.
 
 ## 19. More you can do with a SCAP file
 
@@ -573,9 +665,15 @@ scriptix validate myfile.xml
 | Open rules | **1 Rules > Open rules file…** | `scriptix content`, `scriptix info` |
 | Scan | **Check only**, then **Run over SSH…** or **Run on ticked** | `scriptix eval --profile P` or `scriptix scan` |
 | See what failed | **4 Results** | `scriptix results` |
+| Is the server ready? | **Run over SSH…**, Run args `--preflight` | `scriptix preflight` |
+| Prove who made a script (optional, off by default) | not in the app yet | `scriptix-cli sign SCRIPT.sh --key corp.key`, then `sh SCRIPT --verify-signature` |
+| Keep a verified copy on a collector | **4 Results > Send copies…** | `scriptix collect NAME --to DEST` |
 | Preview a fix | **Copy ready to paste** | `scriptix preview NAME` |
 | Fix | **Fix failed →** | `scriptix apply NAME` |
 | Undo | `sh SCRIPT --undo MANIFEST` | `scriptix undo` |
+| Accept a risk (waive a rule until a date) | `exceptions.conf` | `scriptix exceptions add ID --until DATE --reason TEXT` |
+| Send reports to a collector | **Run over SSH…**, Run args `--ship USER@HOST:/reports` | `scriptix ship DEST`, `scriptix scan --ship DEST` |
+| Who ran what | `audit_*.txt` in the output folder | `scriptix audit`, `scriptix summary` |
 | Compare | **Compare…** | `scriptix diff` |
 | Report | **Export ▾** | `scriptix report NAME` |
 | Every day | **Package… > Set daily scan** | `scriptix schedule daily 02:30` |

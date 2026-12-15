@@ -6,7 +6,7 @@ using UglyToad.PdfPig.Content;
 namespace ScriptIX;
 
 /// <summary>One line of text from a PDF page. Code = printed in a monospace font (CIS command boxes).</summary>
-public sealed record PdfLine(string Text, bool Code, int Page);
+public sealed record PdfLine(string Text, bool Code, int Page, double Left = 0, double Right = 0, double Size = 0, bool Bold = false);
 
 /// <summary>
 /// Imports CIS Benchmark PDFs (Experimental). CIS PDFs share one layout per recommendation:
@@ -19,7 +19,11 @@ public static class CisPdfImporter
 {
     public const long MaxPdf = 200L * 1024 * 1024;
 
-    public static ImportReport Load(Stream stream, string source, CancellationToken ct = default)
+    public static ImportReport Load(Stream stream, string source, CancellationToken ct = default) =>
+        Parse(ReadText(stream, ct), source, ct);
+
+    /// <summary>Reads the text lines of a PDF once, so the file can be recognised first and imported after.</summary>
+    public static List<PdfLine> ReadText(Stream stream, CancellationToken ct = default)
     {
         List<PdfLine> lines;
         try
@@ -33,19 +37,33 @@ public static class CisPdfImporter
         }
         if (lines.Count == 0)
             throw new FormatException("No text was found in this PDF. It may be a scanned image; ScriptIX needs a text PDF.");
-        return Parse(lines, source, ct);
+        return lines;
+    }
+
+    /// <summary>True when the lines have the CIS layout: several numbered recommendations that carry "(Automated)" or "(Manual)" and a Profile Applicability line.</summary>
+    public static bool LooksLikeCis(IReadOnlyList<PdfLine> lines)
+    {
+        int n = 0;
+        for (int i = 0; i < lines.Count && n < 3; i++)
+            if (!lines[i].Code && HeadingStart.IsMatch(lines[i].Text) && TryHeading(lines, i, out _, out _)) n++;
+        return n >= 3;
     }
 
     // ---------------------------------------------------------------- PDF -> lines
-    static readonly Regex Mono = new("courier|mono|consol|menlo|code|typewriter|fixed", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    static readonly Regex Mono = new("courier|mono|consol|menlo|code|typewriter|fixed|lucidatype|dejavusansm|sourcecode", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // one extracted line with where it stood on the page, before the running headers and footers are taken out
+    sealed record Raw(PdfLine Line, double Y, double PageHeight);
 
     static List<PdfLine> ReadLines(Stream stream, CancellationToken ct)
     {
-        var result = new List<PdfLine>();
+        var raw = new List<Raw>();
+        int pages = 0;
         using var doc = PdfDocument.Open(stream);
         foreach (var page in doc.GetPages())
         {
             ct.ThrowIfCancellationRequested();
+            pages++;
             double h = page.Height;
             var letters = page.Letters.Where(l => l.Value.Length > 0).ToList();
             // group into lines by baseline (top of page first)
@@ -60,17 +78,60 @@ public static class CisPdfImporter
             foreach (var c in clusters)
             {
                 double y = c[0].StartBaseLine.Y;
-                if (y > h * 0.955 || y < h * 0.045) continue;   // running header / footer
+                if (y > h * 0.975 || y < h * 0.02) continue;   // the very edge of the page: never content
                 var ordered = c.OrderBy(l => l.StartBaseLine.X).ToList();
-                int mono = ordered.Count(l => !string.IsNullOrWhiteSpace(l.Value) && Mono.IsMatch(l.FontName ?? ""));
-                int visible = ordered.Count(l => !string.IsNullOrWhiteSpace(l.Value));
-                bool code = visible > 0 && mono * 2 > visible;
+                var shown = ordered.Where(l => !string.IsNullOrWhiteSpace(l.Value)).ToList();
+                int visible = shown.Count;
+                int mono = shown.Count(l => Mono.IsMatch(l.FontName ?? ""));
+                // a font with an unusual name still gives itself away: every glyph is exactly as wide as the others
+                bool code = visible > 0 && (mono * 2 > visible || FixedPitch(shown));
                 var text = Join(ordered, code);
                 if (text.Trim().Length == 0) continue;
-                result.Add(new PdfLine(code ? text.TrimEnd() : Regex.Replace(text, @"\s+", " ").Trim(), code, page.Number));
+                var size = shown.Count > 0 ? shown.Average(l => l.PointSize) : 0;
+                var bold = visible > 0 && shown.Count(l => (l.FontName ?? "").Contains("Bold", StringComparison.OrdinalIgnoreCase)) * 2 > visible;
+                var left = ordered[0].StartBaseLine.X;
+                var right = shown.Count > 0 ? shown.Max(l => l.EndBaseLine.X) : left;
+                var line = new PdfLine(code ? text.TrimEnd() : Regex.Replace(text, @"\s+", " ").Trim(), code, page.Number, left, right, size, bold);
+                raw.Add(new Raw(line, y, h));
             }
         }
+
+        // running headers and footers: the same text (page numbers aside) near the top or bottom on many pages
+        var repeated = new Dictionary<string, HashSet<int>>(StringComparer.Ordinal);
+        foreach (var r in raw)
+        {
+            if (r.Line.Code) continue;
+            var f = r.Y / r.PageHeight;
+            if (f is > 0.12 and < 0.88) continue;
+            var key = Regex.Replace(r.Line.Text, @"\d+", "#");
+            if (!repeated.TryGetValue(key, out var set)) repeated[key] = set = new HashSet<int>();
+            set.Add(r.Line.Page);
+        }
+        int need = Math.Max(3, (int)(pages * 0.3));
+        var result = new List<PdfLine>(raw.Count);
+        foreach (var r in raw)
+        {
+            var f = r.Y / r.PageHeight;
+            if (!r.Line.Code && f is <= 0.12 or >= 0.88)
+            {
+                var key = Regex.Replace(r.Line.Text, @"\d+", "#");
+                if (repeated.TryGetValue(key, out var set) && set.Count >= need) continue;
+                if (Regex.IsMatch(r.Line.Text, @"^(Page\s+)?\d{1,4}(\s*(/|of)\s*\d{1,4})?$", RegexOptions.IgnoreCase)) continue;   // a bare page number
+            }
+            result.Add(r.Line);
+        }
         return result;
+    }
+
+    // all visible glyphs of the line have the same advance: a fixed-pitch (monospace) font
+    static bool FixedPitch(List<Letter> shown)
+    {
+        if (shown.Count < 8 || shown.Select(l => l.Value).Distinct().Count() < 4) return false;
+        var w = shown.Where(l => l.Value.Length == 1).Select(l => l.Width).Where(x => x > 0).ToList();
+        if (w.Count < 8) return false;
+        var avg = w.Average();
+        var dev = Math.Sqrt(w.Sum(x => (x - avg) * (x - avg)) / w.Count);
+        return dev / avg < 0.02;
     }
 
     /// Rebuilds a line from letters: spaces come from explicit space glyphs or from gaps.
@@ -86,7 +147,7 @@ public static class CisPdfImporter
         }
         foreach (var l in ls)
         {
-            if (l.Value == " " || l.Value == " ") { sb.Append(' '); right = l.EndBaseLine.X; continue; }
+            if (l.Value == " " || l.Value == "\u00A0") { sb.Append(' '); right = l.EndBaseLine.X; continue; }
             if (!double.IsNaN(right))
             {
                 double gap = l.StartBaseLine.X - right;
@@ -101,10 +162,27 @@ public static class CisPdfImporter
     }
 
     // PDF typography that would break a shell command
-    static string Normalize(string s) => s
-        .Replace('‘', '\'').Replace('’', '\'').Replace('“', '"').Replace('”', '"')
-        .Replace('–', '-').Replace('—', '-').Replace('−', '-').Replace(" ", " ")
-        .Replace("ﬁ", "fi").Replace("ﬂ", "fl");
+    static string Normalize(string s)
+    {
+        var sb = new StringBuilder(s.Length);
+        foreach (var ch in s)
+            switch (ch)
+            {
+                case '\u2018': case '\u2019': case '\u201B': case '\u2032': sb.Append('\''); break;
+                case '\u201C': case '\u201D': case '\u201F': case '\u2033': sb.Append('"'); break;
+                case '\u2010': case '\u2011': case '\u2012': case '\u2013': case '\u2014': case '\u2212': sb.Append('-'); break;
+                case '\u00A0': case '\u2002': case '\u2003': case '\u2009': case '\u202F': sb.Append(' '); break;
+                case '\u00AD': case '\u200B': case '\u200C': case '\u200D': case '\uFEFF': break;   // soft hyphen, zero-width
+                case '\uFB00': sb.Append("ff"); break;
+                case '\uFB01': sb.Append("fi"); break;
+                case '\uFB02': sb.Append("fl"); break;
+                case '\uFB03': sb.Append("ffi"); break;
+                case '\uFB04': sb.Append("ffl"); break;
+                case '\u2026': sb.Append("..."); break;
+                default: sb.Append(ch); break;
+            }
+        return sb.ToString();
+    }
 
     // ---------------------------------------------------------------- lines -> rules
     static readonly Regex Heading = new(@"^(\d{1,2}(?:\.\d{1,3}){1,6})\s+(.+?)\s*\((Automated|Manual|Scored|Not Scored)\)\s*$", RegexOptions.Compiled);
@@ -112,8 +190,16 @@ public static class CisPdfImporter
     static readonly string[] Labels =
     {
         "Profile Applicability:", "Description:", "Rationale:", "Impact:", "Audit:", "Remediation:",
-        "Default Value:", "References:", "Additional Information:", "CIS Controls:", "MITRE ATT&CK Mappings:", "Note:"
+        "Default Value:", "References:", "Additional Information:", "CIS Controls:", "MITRE ATT&CK Mappings:", "Note:",
+        "Audit Procedure:", "Remediation Procedure:"
     };
+
+    // other names the same section goes by
+    static readonly Dictionary<string, string> Alias = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Audit Procedure"] = "Audit", ["Remediation Procedure"] = "Remediation", ["Fix"] = "Remediation",
+    };
+    static readonly Regex ChapterLine = new(@"^(\d{1,2}(?:\.\d{1,3}){0,4})\s+([A-Z][^()]{2,90}?)\s*$", RegexOptions.Compiled);
 
     sealed class Rec
     {
@@ -129,6 +215,10 @@ public static class CisPdfImporter
         var recs = new List<Rec>();
         Rec? cur = null;
         string? section = null;
+        var chapters = new Dictionary<string, string>(StringComparer.Ordinal);
+        var codeMax = new Dictionary<int, double>();
+        foreach (var l in lines)
+            if (l.Code && l.Right > 0 && (!codeMax.TryGetValue(l.Page, out var m) || l.Right > m)) codeMax[l.Page] = l.Right;
 
         for (int i = 0; i < lines.Count; i++)
         {
@@ -141,6 +231,13 @@ public static class CisPdfImporter
                 i += used - 1;
                 continue;
             }
+            if (!ln.Code && !ln.Text.Contains("....", StringComparison.Ordinal) && ChapterLine.Match(ln.Text) is { Success: true } cm
+                && !Labels.Any(x => ln.Text.StartsWith(x, StringComparison.OrdinalIgnoreCase))
+                && !(i + 1 < lines.Count && lines[i + 1].Text.StartsWith("Profile Applicability", StringComparison.OrdinalIgnoreCase)))
+            {
+                // "1.1 Filesystem": a chapter title (table-of-contents lines have dot leaders and are skipped)
+                if (!chapters.ContainsKey(cm.Groups[1].Value) && cm.Groups[1].Value.Split('.').Length <= 4) chapters[cm.Groups[1].Value] = cm.Groups[2].Value;
+            }
             if (cur == null) continue;
             if (!ln.Code)
             {
@@ -149,6 +246,7 @@ public static class CisPdfImporter
                 if (label != null)
                 {
                     section = label.TrimEnd(':');
+                    if (Alias.TryGetValue(section, out var canon)) section = canon;
                     var rest = ln.Text[label.Length..].Trim();
                     if (!cur.Sections.ContainsKey(section)) cur.Sections[section] = new List<PdfLine>();
                     if (rest.Length > 0) cur.Sections[section].Add(ln with { Text = rest });
@@ -170,7 +268,7 @@ public static class CisPdfImporter
         doc.Title = lines.Take(40).FirstOrDefault(l => l.Text.Contains("Benchmark", StringComparison.OrdinalIgnoreCase))?.Text ?? Path.GetFileName(source);
         var profiles = new Dictionary<string, XccdfProfile>(StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        int withCheck = 0, withFix = 0, manual = 0;
+        int withCheck = 0, withFix = 0, manual = 0, wrapped = 0;
 
         foreach (var r in recs)
         {
@@ -183,8 +281,8 @@ public static class CisPdfImporter
                 continue;
             }
 
-            var check = Commands(audit, out var checkScript, out var outputs);
-            var fix = Commands(remed, out var fixScript, out _);
+            var check = Commands(audit, codeMax, out var checkScript, out var outputs, out var checkWrapped);
+            var fix = Commands(remed, codeMax, out var fixScript, out _, out var fixWrapped);
             bool isManual = r.Kind is "Manual" or "Not Scored";
             var rule = new RuleItem
             {
@@ -197,6 +295,9 @@ public static class CisPdfImporter
                 Notes = NotesFor(r, audit, remed),
                 Mode = CompareMode.ExitCode,
                 Expected = "0",
+                Chapter = ChapterOf(r.Number, chapters),
+                Level = string.Join("; ", r.Profiles),
+                Assessment = r.Kind is "Scored" ? "Automated" : r.Kind is "Not Scored" ? "Manual" : r.Kind,
             };
             if (check.Length > 0)
             {
@@ -208,6 +309,11 @@ public static class CisPdfImporter
             }
             if (fix.Length > 0) { withFix++; rule.Remediation = fix; }
             if (isManual) { manual++; rule.ReviewReason = "CIS marks this recommendation Manual: read it and adapt the fix before using it."; }
+            else if (fixWrapped || checkWrapped)
+            {
+                wrapped++;
+                rule.ReviewReason = "A long command was wrapped over several lines in the PDF and was joined again. Compare it with the PDF before using it.";
+            }
             rule.InProfile = true;
             doc.Rules.Add(new XccdfRule { Id = r.Number, ShortId = r.Number, Title = r.Title });
             (doc.Prebuilt ??= new()).Add(rule);
@@ -234,6 +340,7 @@ public static class CisPdfImporter
         rep.Notes.Add($"CIS PDF import (Experimental): {doc.Title}");
         rep.Notes.Add($"Target OS: {(target == OsTarget.Any ? "not detected (any)" : target.ToString())}. {recs.Count} recommendations, {withCheck} with an audit command, {withFix} with fix commands.");
         if (manual > 0) rep.Notes.Add(manual == 1 ? "1 is marked Manual by CIS and always needs review." : $"{manual} are marked Manual by CIS and always need review.");
+        if (wrapped > 0) rep.Notes.Add($"{wrapped} rule(s) have a command that wrapped over lines in the PDF. They need review: check where the lines were joined.");
         rep.Notes.Add("Fixes written as prose (\"edit the file and set...\") have no command and need review. Nothing is guessed.");
         if (doc.Profiles.Count > 0) rep.Notes.Add($"Pick a profile ({string.Join(", ", doc.Profiles.Select(p => p.Title))}) to tick its ready rules.");
         rep.Notes.Add("Always check a few rules against the PDF: text extraction from PDFs is never perfect.");
@@ -275,12 +382,14 @@ public static class CisPdfImporter
     /// Audit section are taken as commands only when they look like commands, never in a Remediation
     /// (there they are usually file content to type into a file).
     /// </summary>
-    static string Commands(List<PdfLine> sec, out bool script, out List<string> outputs)
+    static string Commands(List<PdfLine> sec, IReadOnlyDictionary<int, double> codeMax, out bool script, out List<string> outputs, out bool wrapped)
     {
         script = false;
+        wrapped = false;
         outputs = new List<string>();
-        var code = sec.Where(l => l.Code).Select(l => l.Text).ToList();
-        if (code.Count == 0) return "";
+        var codeLines = sec.Where(l => l.Code).ToList();
+        if (codeLines.Count == 0) return "";
+        var code = codeLines.Select(l => l.Text).ToList();
 
         int shebang = code.FindIndex(l => l.TrimStart().StartsWith("#!", StringComparison.Ordinal));
         if (shebang >= 0)
@@ -293,15 +402,25 @@ public static class CisPdfImporter
             return string.Join("\n", block).Trim('\n');
         }
 
+        // a line that reaches the right edge of the code box was probably wrapped by the PDF
+        bool Full(PdfLine l) => l.Right > 0 && codeMax.TryGetValue(l.Page, out var m) && l.Right >= m - Math.Max(l.Size, 6) * 0.7 && l.Text.Length >= 40;
+        static bool Prompt(string t) => t.StartsWith("# ", StringComparison.Ordinal) || t.StartsWith("$ ", StringComparison.Ordinal);
+
         var cmds = new List<string>();
         bool afterCmd = false;
         for (int k = 0; k < code.Count; k++)
         {
             var t = code[k].TrimStart();
-            if (t.StartsWith("# ", StringComparison.Ordinal) || t.StartsWith("$ ", StringComparison.Ordinal))
+            if (Prompt(t))
             {
                 var c = t[2..].Trim();
                 while (c.EndsWith('\\') && k + 1 < code.Count) c = c + "\n" + code[++k].Trim();
+                // wrapped by the PDF: the line is full and the next one is not a new prompt
+                while (Full(codeLines[k]) && k + 1 < code.Count && !Prompt(code[k + 1].TrimStart()))
+                {
+                    c += code[++k].Trim();
+                    wrapped = true;
+                }
                 if (c.Length > 0) cmds.Add(c);
                 afterCmd = true;
             }
@@ -311,8 +430,29 @@ public static class CisPdfImporter
         return string.Join("\n", cmds);
     }
 
+    /// <summary>The commands of one section of any PDF (prompt lines in monospace boxes), for the importers of non-CIS documents.</summary>
+    internal static string PromptCommands(List<PdfLine> sec, IReadOnlyList<PdfLine> all, out bool wrapped)
+    {
+        var codeMax = new Dictionary<int, double>();
+        foreach (var l in all)
+            if (l.Code && l.Right > 0 && (!codeMax.TryGetValue(l.Page, out var m) || l.Right > m)) codeMax[l.Page] = l.Right;
+        var c = Commands(sec, codeMax, out var script, out _, out wrapped);
+        return script ? "" : c;   // a whole script from a document is shown in the notes, never taken as a fix
+    }
+
     static bool BashShebang(List<PdfLine> sec) =>
         sec.Any(l => l.Code && l.Text.TrimStart().StartsWith("#!", StringComparison.Ordinal) && l.Text.Contains("bash", StringComparison.Ordinal));
+
+    static string ChapterOf(string number, Dictionary<string, string> chapters)
+    {
+        var parts = number.Split('.');
+        for (int n = parts.Length - 1; n >= 1; n--)
+        {
+            var key = string.Join(".", parts.Take(n));
+            if (chapters.TryGetValue(key, out var title)) return key + " " + title;
+        }
+        return "";
+    }
 
     static string NotesFor(Rec r, List<PdfLine> audit, List<PdfLine> remed)
     {
@@ -323,9 +463,20 @@ public static class CisPdfImporter
         }
         var sb = new StringBuilder($"CIS {r.Number} ({r.Kind})");
         if (r.Profiles.Count > 0) sb.Append(" - ").Append(string.Join(", ", r.Profiles));
+        void Add(string key, string label, int max)
+        {
+            if (r.Sections.TryGetValue(key, out var l) && l.Count > 0) sb.Append("\n\n").Append(label).Append(": ").Append(Prose(l, max));
+        }
         if (r.Sections.TryGetValue("Description", out var d)) sb.Append("\n\n").Append(Prose(d, 700));
+        Add("Rationale", "Rationale", 500);
+        Add("Impact", "Impact", 500);
         if (audit.Count > 0) sb.Append("\n\nAudit (from the PDF): ").Append(Prose(audit, 900));
         if (remed.Count > 0) sb.Append("\n\nRemediation (from the PDF): ").Append(Prose(remed, 900));
+        Add("Default Value", "Default value", 300);
+        Add("References", "References", 400);
+        Add("CIS Controls", "CIS Controls", 300);
+        Add("MITRE ATT&CK Mappings", "MITRE ATT&CK", 300);
+        Add("Additional Information", "More", 400);
         return sb.ToString();
     }
 

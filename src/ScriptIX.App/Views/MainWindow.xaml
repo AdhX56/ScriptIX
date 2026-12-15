@@ -13,7 +13,7 @@
     <KeyBinding Key="O" Modifiers="Control" Command="{Binding Rules.ImportCommand}"/>
     <KeyBinding Key="R" Modifiers="Control" Command="{Binding Results.OpenCommand}"/>
     <KeyBinding Key="S" Modifiers="Control" Command="{Binding Script.SaveCommand}"/>
-    <KeyBinding Key="F1" Command="{Binding GoToCommand}" CommandParameter="5"/>
+    <KeyBinding Key="F1" Command="{Binding GoToCommand}" CommandParameter="6"/>
     <KeyBinding Key="Escape" Command="{Binding EscapeCommand}"/>
   </Window.InputBindings>
 
@@ -139,6 +139,20 @@
         </StackPanel>
       </TabItem.Header>
       <v:ResultsView DataContext="{Binding Results}"/>
+    </TabItem>
+
+    <TabItem Style="{StaticResource NavTab}" AutomationProperties.Name="Backup and Recovery">
+      <TabItem.Header>
+        <StackPanel Orientation="Horizontal">
+          <Border Width="26" Height="26" CornerRadius="13" Background="#24324F" Margin="0,0,12,0">
+            <TextBlock Text="B" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="White"/>
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Backup &amp; Recovery" FontWeight="SemiBold" FontSize="15"/>
+          </StackPanel>
+        </StackPanel>
+      </TabItem.Header>
+      <v:BackupView DataContext="{Binding Backup}"/>
     </TabItem>
 
     <TabItem Style="{StaticResource NavTab}" AutomationProperties.Name="Help">

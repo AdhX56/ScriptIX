@@ -80,6 +80,9 @@ public static class RuleImporter
                 Oval = Str(e, "oval"),
                 CheckGap = Str(e, "checkGap"),
                 ManualCheck = Str(e, "manualCheck"),
+                Chapter = Str(e, "chapter"),
+                Level = Str(e, "level"),
+                Assessment = Str(e, "assessment"),
             };
             r.Target = ParseOs(Str(e, "target", "os", "platform"));
             r.Severity = ParseSeverity(Str(e, "severity"));

@@ -139,11 +139,98 @@ public static class Validator
         (new(@"\breadlink\s+-f"), "uses readlink -f, which AIX doesn't have", true),
         (new(@"\bgrep\s+(-[a-zA-Z]+\s+)*-[a-zA-Z]*P"), "uses grep -P, which only GNU grep has", true),
         (new(@"\bstat\s+(-[a-zA-Z]+\s+)*-c"), "uses stat -c, which AIX doesn't have (use ls -ld)", true),
+        (new(@"\bfind\b[^\n]*\s-printf(?:\s|$)"), "uses find -printf, which AIX find doesn't have", true),
+        (new(@"\bfind\b[^\n]*\s-maxdepth(?:\s|$)"), "uses find -maxdepth, which AIX find doesn't have", true),
+        (new(@"\bsed\s+(-[a-zA-Z]+\s+)*-[a-zA-Z]*r(?:\s|$)"), "uses sed -r, which AIX sed doesn't have (use -E where supported)", true),
+        (new(@"\bgrep\s+(-[a-zA-Z]+\s+)*-[a-zA-Z]*o(?:\s|$)"), "uses grep -o, which is not portable to AIX grep", true),
         (new(@"\bdate\s+(-[a-zA-Z]+\s+)*-d\b"), "uses date -d, which only GNU date has", true),
         (new(@"\bxargs\s+(-[a-zA-Z]+\s+)*-[a-zA-Z]*r"), "uses xargs -r, which only GNU xargs has", true),
         (new(@"(^|[;&|]\s*)timeout\s+\d"), "uses timeout, which AIX doesn't have (use ## timeout: N)", true),
         (new(@"\bsystemctl\b"), "uses systemctl, which AIX doesn't have", true),
     };
+
+    /// Strict AIX profile: commands must target AIX-compatible systems, use POSIX sh,
+    /// and must not match any known AIX portability warning. This is a conservative
+    /// static guard, not a proof that arbitrary external commands/options exist on a host.
+    public static List<string> AixStrictErrors(IReadOnlyCollection<ScriptItem> items)
+    {
+        var errors = new List<string>();
+        foreach (var i in items)
+        {
+            var rawTarget = (i.Target ?? "").Trim().ToLowerInvariant();
+            var target = RuleImporter.ParseOs(rawTarget);
+            if (rawTarget.Length > 0 && rawTarget is not ("any" or "aix" or "unix" or "non-linux"))
+                errors.Add($"{i.Id}: target '{i.Target}' is not permitted in AIX Strict mode (use AIX, Unix or any)." );
+            else if (target is not (OsTarget.Any or OsTarget.AIX or OsTarget.Unix))
+                errors.Add($"{i.Id}: target '{i.Target}' is not permitted in AIX Strict mode (use AIX, Unix or any)." );
+            if (i.Shell.Equals("bash", StringComparison.OrdinalIgnoreCase))
+                errors.Add($"{i.Id}: Bash is not permitted in AIX Strict mode; use POSIX sh / the AIX default Korn shell." );
+        }
+        errors.AddRange(Portability(items, int.MaxValue).Select(x => "AIX Strict mode: " + x));
+        return errors;
+    }
+
+    /// <summary>
+    /// MAX Compatibility is a conservative POSIX-shell profile for a selected operating-system family.
+    /// It blocks known non-portable command syntax and platform-target mismatches; it cannot prove that
+    /// arbitrary commands, vendor utilities, installed packages or local policies exist on a target.
+    /// </summary>
+    public static List<string> MaxCompatibilityErrors(IReadOnlyCollection<ScriptItem> items, string profile)
+    {
+        var allowedProfiles = new[] {
+            "Auto", "AIX", "Ubuntu", "Debian", "RHEL", "CentOS", "Rocky Linux", "AlmaLinux", "Oracle Linux", "Amazon Linux", "Fedora", "Alpine",
+            "SUSE Linux Enterprise", "openSUSE", "Solaris", "Illumos", "FreeBSD", "OpenBSD", "NetBSD", "Generic POSIX Unix",
+            "Ubuntu/Debian", "Red Hat family", "SUSE", "Solaris/Illumos", "BSD/Unix generic"
+        };
+        if (!allowedProfiles.Contains(profile, StringComparer.Ordinal))
+            return new List<string> { $"Unknown MAX Compatibility profile '{profile}'." };
+
+        var errors = new List<string>();
+        foreach (var item in items)
+        {
+            var target = RuleImporter.ParseOs(item.Target);
+            bool targetOk = profile switch
+            {
+                "AIX" => target is OsTarget.Any or OsTarget.AIX or OsTarget.Unix,
+                "Ubuntu" or "Debian" or "RHEL" or "CentOS" or "Rocky Linux" or "AlmaLinux" or "Oracle Linux" or "Amazon Linux" or "Fedora" or "Alpine"
+                    or "SUSE Linux Enterprise" or "openSUSE" or "Ubuntu/Debian" or "Red Hat family" or "SUSE"
+                    => target is OsTarget.Any or OsTarget.Linux,
+                "Solaris" or "Illumos" or "Solaris/Illumos" => target is OsTarget.Any or OsTarget.Solaris or OsTarget.Unix,
+                "FreeBSD" or "OpenBSD" or "NetBSD" => target is OsTarget.Any or OsTarget.BSD or OsTarget.Unix,
+                "Generic POSIX Unix" or "BSD/Unix generic" => target is OsTarget.Any or OsTarget.BSD or OsTarget.Unix or OsTarget.Linux or OsTarget.AIX,
+                _ => true
+            };
+            if (!targetOk) errors.Add($"{item.Id}: target '{item.Target}' does not match MAX Compatibility profile '{profile}'.");
+            if (item.Shell.Equals("bash", StringComparison.OrdinalIgnoreCase))
+                errors.Add($"{item.Id}: Bash is disabled in MAX Compatibility mode; use POSIX sh.");
+            foreach (var (pattern, message, _) in Lint)
+                if (pattern.IsMatch(item.Command)) errors.Add($"{item.Id}: {message}.");
+
+            var command = item.Command;
+            if (profile == "AIX" && Regex.IsMatch(command, @"\b(systemctl|apt-get|apt|dnf|yum|zypper|rpm|dpkg)\b"))
+                errors.Add($"{item.Id}: Linux package/service utility is not suitable for the AIX profile.");
+            if (new[] { "Ubuntu", "Debian", "Ubuntu/Debian" }.Contains(profile, StringComparer.Ordinal)
+                && Regex.IsMatch(command, @"\b(rpm|yum|dnf|zypper|apk|installp|stopsrc|startsrc)\b"))
+                errors.Add($"{item.Id}: command belongs to a different platform family than Ubuntu/Debian.");
+            if (new[] { "RHEL", "CentOS", "Rocky Linux", "AlmaLinux", "Oracle Linux", "Amazon Linux", "Fedora", "Red Hat family" }.Contains(profile, StringComparer.Ordinal)
+                && Regex.IsMatch(command, @"\b(dpkg|apt-get|apt|zypper|apk|installp|stopsrc|startsrc)\b"))
+                errors.Add($"{item.Id}: command belongs to a different platform family than Red Hat.");
+            if (new[] { "SUSE Linux Enterprise", "openSUSE", "SUSE" }.Contains(profile, StringComparer.Ordinal)
+                && Regex.IsMatch(command, @"\b(dpkg|apt-get|apt|yum|dnf|apk|installp|stopsrc|startsrc)\b"))
+                errors.Add($"{item.Id}: command belongs to a different platform family than SUSE.");
+            if (profile == "Alpine" && Regex.IsMatch(command, @"\b(rpm|dpkg|apt-get|apt|yum|dnf|zypper|installp|stopsrc|startsrc)\b"))
+                errors.Add($"{item.Id}: command belongs to a different platform family than Alpine Linux.");
+            if (new[] { "Solaris", "Illumos", "Solaris/Illumos" }.Contains(profile, StringComparer.Ordinal)
+                && Regex.IsMatch(command, @"\b(rpm|dpkg|apt-get|apt|yum|dnf|zypper|apk|installp|stopsrc|startsrc|systemctl)\b"))
+                errors.Add($"{item.Id}: command belongs to a different platform family than Solaris/Illumos.");
+            if (new[] { "FreeBSD", "OpenBSD", "NetBSD", "BSD/Unix generic" }.Contains(profile, StringComparer.Ordinal)
+                && Regex.IsMatch(command, @"\b(rpm|dpkg|apt-get|apt|yum|dnf|zypper|apk|installp|stopsrc|startsrc|systemctl)\b"))
+                errors.Add($"{item.Id}: command belongs to a different platform family than BSD.");
+            if (profile == "Generic POSIX Unix" && Regex.IsMatch(command, @"\b(systemctl|apt-get|apt|dnf|yum|zypper|rpm|dpkg|apk|installp|stopsrc|startsrc)\b"))
+                errors.Add($"{item.Id}: MAX Generic POSIX profile does not assume a vendor package or service manager.");
+        }
+        return errors.Distinct(StringComparer.Ordinal).ToList();
+    }
 
     /// Portability notes for commands that run on AIX (or "any" OS).
     public static List<string> Portability(IReadOnlyCollection<ScriptItem> items, int max = 40)

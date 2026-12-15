@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 # scriptix {{PKGVERSION}} - reads SCAP files (data streams, XCCDF, OVAL) for the scriptix command.
-# Plain Perl 5.8 or newer, no modules: AIX and most Linux systems have it already.
+# Requires Perl 5.8 or newer; legacy AIX systems may need Perl installed separately. No non-core modules.
 # It makes the same scripts as the ScriptIX app. The checks themselves run in sh and awk.
 use strict;
 
@@ -959,8 +959,9 @@ sub build_script {
   my $count = @items;
   my $ro = $readonly ? '1' : '0';
   my $root = $readonly ? '0' : '1';
-  my %v = (KIND => $kind, VERSION => $VERSION, TOTAL => $count, RISKY => $risky, STOP => '0', NEEDROOT => $root, TIMEOUT => '60', REDACT => '1', READONLY => $ro);
-  $body =~ s/\{\{(KIND|VERSION|TOTAL|RISKY|STOP|NEEDROOT|TIMEOUT|REDACT|READONLY)\}\}/$v{$1}/g;
+  my %v = (KIND => $kind, VERSION => $VERSION, TOTAL => $count, RISKY => $risky, STOP => '0', NEEDROOT => $root, TIMEOUT => '60', REDACT => '1', READONLY => $ro, AIXSTRICT => '0',
+         SNAPSHOT => ($readonly ? '0' : '1'), PROD => '0', ROLLBACK => "'fail'", CONFIRM => '0', HEALTH => "''", SNAPPATHS => "''");
+  $body =~ s/\{\{(KIND|VERSION|TOTAL|RISKY|STOP|NEEDROOT|TIMEOUT|REDACT|READONLY|AIXSTRICT|SNAPSHOT|PROD|ROLLBACK|CONFIRM|HEALTH|SNAPPATHS)\}\}/$v{$1}/g;
   $body .= "\n" unless $body =~ /\n\z/;
   my $oval = '';
   if (grep { $_->{data} ne '' } @items) {
@@ -973,7 +974,7 @@ sub build_script {
   my ($a, $b) = split /\{\{ITEMS\}\}\n/, $body, 2;
   my ($c, $d) = split /\{\{OVAL\}\}\n/, $b, 2;
   $body = $a . $lines . $c . $oval . $d;
-  my $opt = "ScriptOptions { Kind = $kind, StopOnFail = False, RequireRoot = " . ($readonly ? 'False' : 'True') . ", TimeoutSeconds = 60, Redact = True, ReadOnly = " . ($readonly ? 'True' : 'False') . ' }';
+  my $opt = "ScriptOptions { Kind = $kind, StopOnFail = False, RequireRoot = " . ($readonly ? 'False' : 'True') . ", TimeoutSeconds = 60, Redact = True, ReadOnly = " . ($readonly ? 'True' : 'False') . ", AixStrict = False }";
   my $sha = sha($body, "$outfile.tmp");
   my $input = substr(sha($lines . $oval . '|' . $opt, "$outfile.tmp"), 0, 16);
   my $head = "#!/bin/sh\n# ScriptIX $VERSION - $kind script for Linux and AIX (POSIX sh)\n# Commands: $count   Flagged risky: $risky   Input hash: $input\n"

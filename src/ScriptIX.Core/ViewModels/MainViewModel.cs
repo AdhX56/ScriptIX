@@ -5,7 +5,7 @@ namespace ScriptIX.ViewModels;
 
 public sealed class MainViewModel : ViewModelBase
 {
-    public const int TabRules = 0, TabManual = 1, TabScript = 2, TabServers = 3, TabResults = 4, TabHelp = 5;
+    public const int TabRules = 0, TabManual = 1, TabScript = 2, TabServers = 3, TabResults = 4, TabBackup = 5, TabHelp = 6;
 
     readonly AutosaveService? auto;
     int selectedTab;
@@ -16,6 +16,7 @@ public sealed class MainViewModel : ViewModelBase
     public ScriptViewModel Script { get; }
     public ServersViewModel Servers { get; }
     public ResultsViewModel Results { get; }
+    public BackupViewModel Backup { get; }
     public TutorialViewModel Tutorial { get; }
 
     public RelayCommand CreateFromRulesCommand { get; }
@@ -41,6 +42,7 @@ public sealed class MainViewModel : ViewModelBase
         Script.OpenScapPath = () => Rules.ScapPath;
         Servers.AskContent = Script.AskContent;
         Results = new ResultsViewModel(services);
+        Backup = new BackupViewModel(services);
         Tutorial = new TutorialViewModel(services.Files, t => SelectedTab = t);
 
         CreateFromRulesCommand = new RelayCommand(CreateFromRules, () => Rules.SelectedCount > 0);
@@ -64,13 +66,14 @@ public sealed class MainViewModel : ViewModelBase
         OpenLogFolderCommand = new RelayCommand(() => Safe("opening the log folder", () =>
             S.Shell.OpenFolder(Path.GetDirectoryName(S.Crash.Location)!)));
 
-        foreach (var vm in new ViewModelBase[] { Rules, Rules.ScapTools, Manual, Script, Servers, Results, Results.Details })
+        foreach (var vm in new ViewModelBase[] { Rules, Rules.ScapTools, Manual, Script, Servers, Results, Results.Details, Results.Delivery, Backup })
             vm.StatusChanged += t => StatusText = t;
         StatusChanged += t => StatusText = t;
 
         Rules.CommandsFileLoaded += text => { Manual.Load(text); SelectedTab = TabManual; };
         Rules.Opened += () => SelectedTab = TabRules;      // Ctrl+O and Ctrl+R work from any page
         Results.Opened += () => SelectedTab = TabResults;
+        Script.DeliveryArguments = Results.Delivery.ArgumentsForRun;
         Results.FixRequested += OnFixRequested;
         Results.ScapContext = () => (Rules.Scap, Rules.SelectedProfile);
         Rules.ScapTools.ScriptRequested += job => Safe("creating the script", () => { Script.Show(new[] { job }, Array.Empty<string>()); SelectedTab = TabScript; });
@@ -112,13 +115,13 @@ public sealed class MainViewModel : ViewModelBase
             Results.Details.AddPicture(path);
             return;
         }
-        if (ext is ".csv" or ".json" or ".xml" or ".txt" or ".sh" or ".pdf")
+        if (ext is ".csv" or ".tsv" or ".json" or ".xml" or ".txt" or ".sh" or ".pdf" or ".nessus" or ".dat")
         {
-            if (ext is ".csv" or ".json" or ".xml" or ".pdf") SelectedTab = TabRules;
+            if (ext is ".csv" or ".tsv" or ".json" or ".xml" or ".pdf" or ".nessus" or ".dat") SelectedTab = TabRules;
             Rules.ImportCommand.Execute(path);
             return;
         }
-        S.Dialogs.Message($"ScriptIX can't open {ext} files. Drop a CIS benchmark (.pdf), a SCAP benchmark (.xml), a rules file (.csv, .json), a command list (.txt, .sh), results (.csv, .xml), or a picture for the report.");
+        S.Dialogs.Message($"ScriptIX can't open {ext} files. Drop a CIS benchmark (.pdf), a SCAP benchmark (.xml), a rules file (.csv, .json), a scanner export (.nessus, Lynis .dat, .csv), a command list (.txt, .sh), results (.csv, .xml), or a picture for the report.");
     });
 
     // ---------- create scripts ----------
@@ -268,14 +271,17 @@ public sealed class MainViewModel : ViewModelBase
         Rules = Rules.Rules.ToList(),
         StopOnFail = Script.StopOnFail,
         TimeoutSeconds = Script.TimeoutSeconds,
-        Redact = Script.Redact
+        Redact = Script.Redact,
+        AixStrict = Script.AixStrict,
+        MaxCompatibility = Script.MaxCompatibility,
+        MaxCompatibilityProfile = Script.MaxCompatibilityProfile
     });
 
     public void OfferRestore()
     {
         var st = auto?.Load();
         if (st == null) return;
-        Script.SetOptions(st.StopOnFail, st.TimeoutSeconds, st.Redact);
+        Script.SetOptions(st.StopOnFail, st.TimeoutSeconds, st.Redact, st.AixStrict, st.MaxCompatibility, st.MaxCompatibilityProfile);
         if (st.ManualText.Trim().Length == 0 && st.Rules.Count == 0) return;
         var what = new List<string>();
         if (st.Rules.Count > 0) what.Add($"{st.Rules.Count} rules");

@@ -57,6 +57,20 @@
         <Button Content="Tick all safe" Command="{Binding SelectSafeCommand}" ToolTip="Tick every Ready rule (in the profile, if one is picked)"/>
         <Button Content="Tick shown" Command="{Binding SelectShownCommand}" ToolTip="Tick the rules in the list below, except risky ones"/>
         <Button Content="Untick all" Command="{Binding SelectNoneCommand}"/>
+        <Menu Background="Transparent" VerticalAlignment="Center" Margin="0,0,8,0">
+          <MenuItem Header="Select ▾" Padding="12,7" FontWeight="SemiBold" BorderBrush="{StaticResource Line}" BorderThickness="1" Background="{StaticResource Card}" AutomationProperties.Name="Select rules">
+            <MenuItem Header="All rules that have a fix" Command="{Binding SelectAllCommand}" FontWeight="Normal" ToolTip="Asks first when some need review or are risky"/>
+            <MenuItem Header="Rules with a fix, not risky" Command="{Binding SelectWithFixCommand}" FontWeight="Normal"/>
+            <Separator/>
+            <MenuItem Header="Level 1" Command="{Binding SelectLevel1Command}" FontWeight="Normal"/>
+            <MenuItem Header="Level 2" Command="{Binding SelectLevel2Command}" FontWeight="Normal"/>
+            <MenuItem Header="Automated only" Command="{Binding SelectAutomatedCommand}" FontWeight="Normal"/>
+            <MenuItem Header="A chapter..." Command="{Binding SelectChapterCommand}" FontWeight="Normal"/>
+            <Separator/>
+            <MenuItem Header="Invert the ticks" Command="{Binding SelectInvertCommand}" FontWeight="Normal"/>
+            <MenuItem Header="Untick the rules shown" Command="{Binding UntickShownCommand}" FontWeight="Normal"/>
+          </MenuItem>
+        </Menu>
         <Menu Background="Transparent" VerticalAlignment="Center" Margin="0,0,8,0" Visibility="{Binding HasScap, Converter={StaticResource BoolToVis}}">
           <MenuItem Header="SCAP ▾" Padding="12,7" FontWeight="SemiBold" BorderBrush="{StaticResource Line}" BorderThickness="1" Background="{StaticResource Card}">
             <MenuItem Header="Info" Command="{Binding ScapTools.InfoCommand}" FontWeight="Normal"/>

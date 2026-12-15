@@ -10,9 +10,11 @@ namespace ScriptIX.ViewModels;
 /// <summary>One saved server. Never has a password: ssh asks for it in its own window.</summary>
 public sealed class ServerItem : ObservableObject
 {
-    string group = "", user = "root", key = "", file = "", when = "", state = "";
+    string group = "", user = "root", key = "", file = "", when = "", state = "", jump = "", options = "";
+    SshClient client;
     int port = 22, passed, failed, skipped;
     bool sudo, selected, busy;
+    SshTransfer? transfer;
 
     public string Host { get; set; } = "";
     public string Group { get => group; set => Set(ref group, (value ?? "").Trim()); }
@@ -21,6 +23,17 @@ public sealed class ServerItem : ObservableObject
     public string KeyFile { get => key; set => Set(ref key, (value ?? "").Trim()); }
     public bool Sudo { get => sudo; set => Set(ref sudo, value); }
     public bool Selected { get => selected; set => Set(ref selected, value); }
+    /// <summary>How the script is copied to this server. null = ask every time.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public SshTransfer? Transfer { get => transfer; set { if (Set(ref transfer, value)) OnPropertyChanged(nameof(TransferText)); } }
+    /// <summary>Bastion hosts to go through, like ops@bastion:2222. Empty = direct.</summary>
+    public string Jump { get => jump; set => Set(ref jump, (value ?? "").Trim()); }
+    /// <summary>Extra ssh options for old servers, like HostKeyAlgorithms=+ssh-rsa.</summary>
+    public string Options { get => options; set => Set(ref options, (value ?? "").Trim()); }
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public SshClient Client { get => client; set { if (Set(ref client, value)) OnPropertyChanged(nameof(ClientName)); } }
+    [JsonIgnore] public string ClientName { get => client == SshClient.Putty ? "PuTTY" : "OpenSSH"; set => Client = value == "PuTTY" ? SshClient.Putty : SshClient.OpenSsh; }
+    [JsonIgnore] public string TransferText => transfer is { } t ? SshTransfers.Name(t) : "Ask";
 
     // the last results
     public string LastFile { get => file; set { if (Set(ref file, value ?? "")) OnPropertyChanged(nameof(HasResults)); } }
@@ -36,7 +49,7 @@ public sealed class ServerItem : ObservableObject
     /// <summary>What happens now or happened last in this session.</summary>
     [JsonIgnore] public string State { get => state; set => Set(ref state, value); }
     [JsonIgnore] public bool Busy { get => busy; set => Set(ref busy, value); }
-    [JsonIgnore] public SshTarget Target => new(Host, User, Port, KeyFile, Sudo);
+    [JsonIgnore] public SshTarget Target => new(Host, User, Port, KeyFile, Sudo, transfer ?? SshTransfer.Auto, jump, options, client);
 
     public void TakeResults(string path, string scanned, ResultSummary s)
     {
@@ -68,6 +81,7 @@ public sealed class ServersViewModel : ViewModelBase
     public RelayCommand AddCommand { get; }
     public RelayCommand KeyCommand { get; }
     public RelayCommand RemoveCommand { get; }
+    public RelayCommand ForgetTransferCommand { get; }
     public RelayCommand TickAllCommand { get; }
     public RelayCommand RunCommand { get; }
     public RelayCommand PackageCommand { get; }
@@ -89,7 +103,7 @@ public sealed class ServersViewModel : ViewModelBase
     public ServersViewModel(AppServices s, ObservableCollection<GeneratedScript> scripts, RelayCommand savePackages, string? path = null) : base(s)
     {
         SavePackagesCommand = savePackages;
-        this.path = path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScriptIX", "servers.json");
+        this.path = path ?? Path.Combine(global::ScriptIX.AppPaths.DataDir, "servers.json");
         Scripts = scripts;
         scripts.CollectionChanged += (_, _) => PickScript();
 
@@ -97,6 +111,7 @@ public sealed class ServersViewModel : ViewModelBase
         AddCommand = new RelayCommand(() => Safe("adding the servers", Add));
         KeyCommand = new RelayCommand(() => { if (S.Dialogs.PickFile("All files|*.*", "Pick your private key file") is { } p) AddKey = p; });
         RemoveCommand = new RelayCommand(() => Safe("removing the servers", Remove), () => TickedCount > 0);
+        ForgetTransferCommand = new RelayCommand(() => { foreach (var x in Ticked()) x.Transfer = null; Save(); Status("The copy method is asked again at the next run."); }, () => TickedCount > 0);
         TickAllCommand = new RelayCommand(() => { var on = VisibleServers.Any(x => !x.Selected); foreach (var x in VisibleServers) x.Selected = on; });
         RunCommand = new RelayCommand(() => Safe("starting ssh", RunScript), () => TickedCount > 0 && SelectedScript != null);
         PackageCommand = new RelayCommand(() => { var v = !PackageOpen; Close(); PackageOpen = v; });
@@ -196,7 +211,7 @@ public sealed class ServersViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(TickedCount));
         OnPropertyChanged(nameof(TickedText));
-        foreach (var c in new[] { RemoveCommand, RunCommand, InstallCommand, ScanInstalledCommand, CollectCommand, ScheduleCommand, ScheduleOffCommand, UninstallCommand })
+        foreach (var c in new[] { RemoveCommand, ForgetTransferCommand, RunCommand, InstallCommand, ScanInstalledCommand, CollectCommand, ScheduleCommand, ScheduleOffCommand, UninstallCommand })
             c.RaiseCanExecuteChanged();
     }
 
@@ -297,13 +312,26 @@ public sealed class ServersViewModel : ViewModelBase
             catch (FormatException ex) { throw new FormatException($"{x.Host}: {ex.Message}"); }
             if (x.KeyFile.Length > 0 && !S.Files.Exists(x.KeyFile)) throw new FormatException($"{x.Host}: the key file is missing.");
         }
-        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScriptIX", "ssh");
+        // a file goes over: ask how, once, for every ticked server that has no copy method yet
+        var methods = list.ToDictionary(x => x, x => x.Transfer ?? SshTransfer.Auto);
+        if (payload != null && list.Any(x => x.Transfer == null))
+        {
+            var pick = SshTransfers.Ask(S.Dialogs, list.Count(x => x.Transfer == null), true);
+            if (pick == null) return;
+            foreach (var x in list.Where(x => x.Transfer == null).ToList())
+            {
+                methods[x] = pick.Value.Method;
+                if (pick.Value.Remember) x.Transfer = pick.Value.Method;
+            }
+            if (pick.Value.Remember) Save();
+        }
+        var root = Path.Combine(global::ScriptIX.AppPaths.DataDir, "ssh");
         var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
         var dir = Path.Combine(root, stamp);
         for (int i = 2; Directory.Exists(dir); i++) { dir = Path.Combine(root, $"{stamp}_{i}"); }
         if (payload != null) S.Files.WriteAllBytes(Path.Combine(dir, payloadName), payload);
         var bat = Path.Combine(dir, "run.cmd");
-        S.Files.WriteAllText(bat, SshRun.Batch(list.Select(x => x.Target).ToList(), job, stamp, "Finished. Go back to ScriptIX."));
+        S.Files.WriteAllText(bat, SshRun.Batch(list.Select(x => x.Target with { Transfer = methods[x] }).ToList(), job, stamp, "Finished. Go back to ScriptIX."));
         foreach (var x in list) { x.State = doing + "…"; x.Busy = true; }
         S.Shell.RunInWindow(bat);
         Status("ssh runs in its own window. Type the password there.");

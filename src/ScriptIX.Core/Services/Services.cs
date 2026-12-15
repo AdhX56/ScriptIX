@@ -7,6 +7,12 @@ namespace ScriptIX;
 
 public enum Choice { Yes, No, Cancel }
 
+/// <summary>One answer in a pick-one question: a short name and a line that says what it means.</summary>
+public sealed record ChoiceOption(string Name, string Help);
+
+/// <summary>The answer of a pick-one question: which one (0-based) and whether the tick box was ticked.</summary>
+public readonly record struct Picked(int Index, bool Remember);
+
 public interface IFileService
 {
     string ReadAllText(string path);
@@ -25,7 +31,11 @@ public interface IDialogService
     string? PickFolder(string title);
     void Message(string text);
     bool Confirm(string text);
+    /// <summary>Requires the exact token in two independent text fields; checkbox/yes buttons are not accepted.</summary>
+    bool ConfirmTypedTwice(string title, string warning, string exactToken);
     Choice AskYesNoCancel(string text);
+    /// <summary>Pick one of several answers. null = cancelled. rememberText adds a tick box under the answers.</summary>
+    Picked? Pick(string title, string text, IReadOnlyList<ChoiceOption> options, int defaultIndex = 0, string? rememberText = null);
 }
 
 public interface IClipboardService { void SetText(string text); }
@@ -86,7 +96,7 @@ public sealed class FileCrashLog : ICrashLog
 
     public FileCrashLog(string? path = null) =>
         this.path = path ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScriptIX", "logs", "crash_log.txt");
+            global::ScriptIX.AppPaths.DataDir, "logs", "crash_log.txt");
 
     public string Location => path;
 
@@ -127,6 +137,9 @@ public sealed class AutosaveState
     public bool StopOnFail { get; set; }
     public int TimeoutSeconds { get; set; } = 60;
     public bool Redact { get; set; } = true;
+    public bool AixStrict { get; set; }
+    public bool MaxCompatibility { get; set; }
+    public string MaxCompatibilityProfile { get; set; } = "Auto";
 }
 
 /// Saves the user's work a couple of seconds after the last change, so a crash never loses it.
@@ -144,7 +157,7 @@ public sealed class AutosaveService
     {
         this.files = files;
         this.path = path ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScriptIX", "autosave.json");
+            global::ScriptIX.AppPaths.DataDir, "autosave.json");
     }
 
     public void Request(Func<AutosaveState> snap)

@@ -64,7 +64,7 @@ public sealed class ReportDetailsStore
     {
         this.files = files;
         this.path = path ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScriptIX", "report.json");
+            global::ScriptIX.AppPaths.DataDir, "report.json");
     }
 
     public ReportDetails Load()

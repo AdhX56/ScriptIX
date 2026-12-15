@@ -1,5 +1,5 @@
 #!/bin/sh
-# ScriptIX {{VERSION}} package for AIX 7.1 or newer, fileset {{FILESET}} {{VRMF}}.
+# ScriptIX {{VERSION}} package for AIX 4.1 or newer, fileset {{FILESET}} {{VRMF}}.
 # AIX's own backup command turns the files in here into a real .bff for installp, smit or NIM.
 #
 #   sh THIS_FILE              make {{BFF}} in this folder
@@ -8,9 +8,9 @@
 #
 # Or install the .bff later: installp -acgXd {{BFF}} {{FILESET}}
 
-PATH=/usr/bin:/usr/sbin:/etc:/usr/ccs/bin:/bin:/sbin; export PATH
+PATH=/usr/bin:/usr/sbin:/usr/ccs/bin:/bin:/sbin; export PATH
 LC_ALL=C; LANG=C; export LC_ALL LANG
-unset CDPATH ENV
+unset CDPATH ENV IFS TMPDIR LIBPATH LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT DYLD_LIBRARY_PATH DYLD_INSERT_LIBRARIES PERL5LIB PERL5OPT PERLLIB PERL5DB
 
 fail() { printf 'scriptix package: %s\n' "$1" >&2; exit 1; }
 

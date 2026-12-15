@@ -1,31 +1,31 @@
-ScriptIX 2.6.1 packages: the scriptix command, with the basic checks inside.
-Run as root. Nothing runs by itself after installing.
+ScriptIX 2.9.6 packages: the scriptix command, the full script runtime, the SCAP engine and the basic checks.
+Built from the 2.9.6 source on 2026-12-15. Run as root. Nothing runs by itself after installing.
 
-Debian, Ubuntu:                  dpkg -i scriptix_2.6.1-20261125.070524_all.deb
-RHEL, Rocky, Alma, Oracle, SUSE: rpm -Uvh scriptix-2.6.1-20261125.070524.noarch.rpm
-AIX 7.1 or newer, rpm:           rpm -Uvh scriptix-2.6.1-20261125.070524.aix6.1.noarch.rpm
-AIX 7.1 or newer, installp:      sh scriptix-2.6.2520.425-aix.sh --install
-AIX .bff file (smit, NIM):       sh scriptix-2.6.2520.425-aix.sh
+Debian, Ubuntu:                  dpkg -i scriptix_2.9.6-20261215.142105_all.deb
+RHEL, Rocky, Alma, Oracle, SUSE: rpm -Uvh scriptix-2.9.6-20261215.142105.noarch.rpm
+AIX 7.1 or newer, rpm:           rpm -Uvh scriptix-2.9.6-20261215.142105.aix6.1.noarch.rpm
+AIX, installp:                   sh scriptix-2.9.2540.861-aix.sh --install
+AIX .bff file (smit, NIM):       sh scriptix-2.9.2540.861-aix.sh
 
 On AIX use the rpm or the installp one, not both.
 The .bff can only be made on AIX, so the -aix.sh file makes it there.
 
-Scan with a SCAP file, as with oscap (needs perl; AIX and most Linux have it):
-  scriptix content                 the SCAP files on this server
-  scriptix info FILE.xml           what is inside, with the profiles
-  scriptix eval --profile P FILE.xml --report report.html
-  scriptix add FILE.xml --profile P    keep it as a check script
+What is inside (every server-side feature of 2.9.6):
+  scriptix scan | results | diff | export | status    check this server (changes nothing)
+  scriptix preflight                                  readiness: privileges, integrity, disk, lock, tools
+  scriptix apply NAME [--prod --ticket CHG...]        run a fixing script (snapshot first, rollback on failure)
+  scriptix undo | snapshot | restore                  recovery
+  scriptix audit | summary | exceptions               audit trail, machine-readable summary
+  scriptix ssh root@OTHER                             check another server, nothing to install there
+  scriptix schedule daily 02:30                       scan every day
+  scriptix ship DEST / scriptix collect --to DEST     send reports; collect = verified copies (SHA-256, never overwrites)
+  --require-signature, /etc/scriptix/require_signed   optional detached signatures (off by default)
+  scriptix content | info | eval | add FILE.xml       SCAP files, as with oscap (needs perl)
+  scriptix help                                       everything else
 
-Or with the check scripts (needs only sh and awk):
-  scriptix scan                    check this server (changes nothing)
-  scriptix results                 what failed
-  scriptix ssh root@OTHER          check another server over ssh, nothing to install there
-  scriptix schedule daily 02:30    scan every day
-  scriptix add FILE.sh             add a script made in ScriptIX
-  scriptix help                    everything else
-
-No SCAP file is inside. Copy one to the server, install the SCAP Security Guide there, or make
-packages with your own scripts and SCAP file inside: ScriptIX, Script page, Packages...
+To package your own scripts or SCAP file: ScriptIX, Script page, Packages...
+  or: scriptix-cli package SCRIPT.sh... --content FILE.xml --out DIR
 The basic checks are a small set of our own, not a benchmark.
 The packages are not signed. Compare SHA256SUMS.
-The AIX files were never tested on a real AIX. Try them on a test server first.
+The .deb was installed and tested on Ubuntu 24.04. The rpm files were checked with rpm -K / -qpl.
+The AIX files were never tested on a real AIX: try them on a test server first (tests-aix/AIX_VALIDATION_PLAN.md).

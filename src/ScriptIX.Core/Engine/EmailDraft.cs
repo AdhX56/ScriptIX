@@ -22,7 +22,7 @@ public static class EmailDraft
     {
         var b = new StringBuilder();
         b.Append("Hello,\n\nAttached ").Append(scripts.Count == 1 ? "is a script" : "are scripts")
-         .Append($" made with {AppInfo.Name} {AppInfo.Version}. They are plain POSIX sh and run on AIX 7.1+, Linux and other Unix.\n\n");
+         .Append($" made with {AppInfo.Name} {AppInfo.Version}. They are plain POSIX sh and run on AIX 4.1+, Linux and other Unix.\n\n");
         foreach (var s in scripts)
         {
             b.Append($"- {s.FileName}: {s.Purpose}. {s.CountText}.\n");
@@ -34,12 +34,14 @@ public static class EmailDraft
         var f = first?.FileName ?? "SCRIPT.sh";
         b.Append($"  1. Copy it to the server, then check nothing changed on the way:  sh {f} --verify\n");
         b.Append($"     (it must print the same SHA-256 as above)\n");
-        b.Append($"  2. Preview, changes nothing:  sh {f} --dry-run\n");
-        b.Append($"  3. Run it (it asks before changing anything; keep a second session open):  sh {f}\n");
-        b.Append($"  4. Undo if needed:  sh {f} --undo <folder>/changes_*.manifest\n");
+        b.Append($"  2. Is the server ready? Changes nothing:  sh {f} --preflight\n");
+        b.Append($"  3. Preview, changes nothing:  sh {f} --dry-run\n");
+        b.Append($"  4. Run it (it asks before changing anything; keep a second session open):  sh {f}\n");
+        b.Append($"     On production add:  --prod --ticket <your change ticket>   (a snapshot, rollback and an audit trail are automatic)\n");
+        b.Append($"  5. Undo if needed:  sh {f} --undo <folder>/changes_*.manifest\n");
         if (scripts.Any(s => s.Kind == "check"))
             b.Append($"  Check-only script, changes nothing:  sh {scripts.First(s => s.Kind == "check").FileName} -y\n");
-        b.Append("\nPlease send back the results_*.csv file from the output folder.\n\nThanks\n");
+        b.Append("\nPlease send back the results_*.csv, summary_*.json and audit_*.txt files from the output folder.\n\nThanks\n");
         return b.ToString();
     }
 

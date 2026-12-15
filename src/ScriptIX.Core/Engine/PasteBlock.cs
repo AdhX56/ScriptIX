@@ -3,7 +3,7 @@ namespace ScriptIX;
 /// <summary>
 /// One block to paste into an SSH session: writes the script with a quoted here-document
 /// (nothing inside is expanded), checks its SHA-256 with --verify and, for scripts that
-/// change things, previews them with --dry-run. Works in ksh88, ksh93, bash, dash and mksh.
+/// change things, checks readiness with --preflight and previews them with --dry-run. Works in ksh88, ksh93, bash, dash and mksh.
 /// </summary>
 public static class PasteBlock
 {
@@ -27,8 +27,8 @@ public static class PasteBlock
         sb.Append("[ -z \"$SX_H\" ] || set -H; unset SX_H\n");
         sb.Append($"chmod 700 {f}\n");
         sb.Append(g.Kind == "check"
-            ? $"sh {f} --verify && echo 'Ready. Run: sh {f} -y'\n"
-            : $"sh {f} --verify && sh {f} --dry-run && echo 'Preview done. To apply: sh {f}'\n");
+            ? $"sh {f} --verify && echo 'Ready. Run: sh {f} -y   (server readiness: sh {f} --preflight)'\n"
+            : $"sh {f} --verify && {{ sh {f} --preflight; sh {f} --dry-run; }} && echo 'Preview done. To apply: sh {f}   (production: sh {f} --prod --ticket CHG...)'\n");
         return sb.ToString();
     }
 

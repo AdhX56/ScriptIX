@@ -28,6 +28,7 @@ public sealed class ResultsViewModel : ViewModelBase
     public RelayCommand CopyHistoryCommand { get; }
     public RelayCommand SaveHistoryCommand { get; }
     public ReportDetailsViewModel Details { get; }
+    public DeliveryViewModel Delivery { get; }
 
     /// bool: true = use the rules' fix commands, false = re-run the exact commands.
     public event Action? Opened;
@@ -36,6 +37,7 @@ public sealed class ResultsViewModel : ViewModelBase
     public ResultsViewModel(AppServices s) : base(s)
     {
         Details = new ReportDetailsViewModel(s);
+        Delivery = new DeliveryViewModel(s);
         OpenCommand = new AsyncRelayCommand((p, ct) => OpenAsync(p as string, ct));
         FixFailedCommand = new RelayCommand(() => FixRequested?.Invoke(Failed(), true), () => summary.Failed > 0);
         RerunFailedCommand = new RelayCommand(() => FixRequested?.Invoke(Failed(), false), () => summary.Failed > 0);
@@ -149,6 +151,7 @@ public sealed class ResultsViewModel : ViewModelBase
         rows = newRows.ToList();
         sourcePath = path;
         (host, when) = ResultsParser.Describe(path);
+        Delivery.ResultsOpened(path);
         CompareCommand.RaiseCanExecuteChanged();
         Count();
         filter = summary.Failed > 0 ? FilterFailed : FilterAll;

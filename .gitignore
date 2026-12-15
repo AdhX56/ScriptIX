@@ -6,3 +6,7 @@ dist/
 *.user
 *.suo
 build_log.txt
+out/
+__pycache__/
+*.pyc
+tests-shell/scriptix_*/

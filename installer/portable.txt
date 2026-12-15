@@ -1,0 +1,8 @@
+ScriptIX portable edition
+
+This file switches on portable mode. While it is next to ScriptIX.exe, ScriptIX
+keeps its settings, server list, logs and saved work in the "data" folder beside
+the exe instead of in %LOCALAPPDATA%\ScriptIX. Copy the whole folder to move it.
+
+Delete this file to use the normal location instead.
+No installation and no .NET runtime are needed.

@@ -16,6 +16,7 @@
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
         <Button Content="Compare…" Command="{Binding CompareCommand}" ToolTip="Show what changed since an older run"/>
         <Button Content="Report details…" Command="{Binding Details.OpenCommand}" ToolTip="Names, logo, pictures and notes for the report"/>
+        <Button Content="Send copies…" Command="{Binding Delivery.OpenCommand}" ToolTip="Where the servers send verified copies of the reports and logs, and whether the last delivery worked"/>
         <Menu Background="Transparent" VerticalAlignment="Center" Margin="0,0,8,0">
           <MenuItem Header="Export ▾" Padding="12,7" FontWeight="SemiBold" BorderBrush="{StaticResource Line}" BorderThickness="1" Background="{StaticResource Card}">
             <MenuItem Header="PDF (.pdf)" Command="{Binding ExportCommand}" CommandParameter="pdf" FontWeight="Normal"/>
@@ -242,6 +243,93 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <Button Content="Add picture…" Command="{Binding AddPictureCommand}" HorizontalAlignment="Left"/>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- send copies of the reports to collectors -->
+    <Grid Grid.RowSpan="3" Margin="-28,-24,-28,-20" Visibility="{Binding Delivery.IsOpen, Converter={StaticResource BoolToVis}}">
+      <Border Background="#660B1220"/>
+      <Border Width="760" Margin="0,20" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{StaticResource Card}" CornerRadius="14" Padding="26,22">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource H1}" FontSize="20" Text="Send copies of the reports"/>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Sub}" Margin="0,2,0,12" TextWrapping="Wrap" Text="{Binding Delivery.Summary}"/>
+          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Copy the retry command" Command="{Binding Delivery.CopyRetryCommand}" ToolTip="For the destinations that failed. Run it on the server as root."/>
+            <Button Style="{StaticResource Primary}" Content="Done" Command="{Binding Delivery.DoneCommand}" Margin="0"/>
+          </StackPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="520">
+            <StackPanel>
+              <TextBlock FontWeight="SemiBold" Text="Saved destinations"/>
+              <ListBox ItemsSource="{Binding Delivery.Profiles}" SelectedItem="{Binding Delivery.Selected}" MaxHeight="120" Margin="0,6,0,6" AutomationProperties.Name="Saved destinations">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel>
+                      <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Enabled, Mode=OneWay}" IsHitTestVisible="False" Focusable="False" Margin="0,0,8,0" AutomationProperties.Name="Switched on"/>
+                      <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="On / off" Padding="8,2"
+                              Command="{Binding DataContext.Delivery.ToggleEnabledCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,10,0"/>
+                      <TextBlock Text="{Binding Destination}" Foreground="#64748B" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <Button Content="New destination" Command="{Binding Delivery.NewProfileCommand}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+
+              <TextBlock FontWeight="SemiBold" Text="Name"/>
+              <TextBox Text="{Binding Delivery.Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Destination name" Margin="0,4,0,8"/>
+              <TextBlock FontWeight="SemiBold" Text="Destination: USER@HOST, USER@HOST:PORT or a folder such as /mnt/reports"/>
+              <TextBox Text="{Binding Delivery.Destination, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Destination" Margin="0,4,0,2"/>
+              <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,0,0,8" Text="ssh uses a key login (no password is stored or sent). The server must already trust the collector's host key; a changed or unknown key stops the copy."/>
+              <TextBlock FontWeight="SemiBold" Text="What to send"/>
+              <ItemsControl ItemsSource="{Binding Delivery.Categories}" Margin="0,4,0,8">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <CheckBox IsChecked="{Binding IsOn}" Margin="0,2" ToolTip="{Binding Hint}">
+                      <TextBlock><Run Text="{Binding Label, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  " /><Run Text="{Binding Hint, Mode=OneWay}" Foreground="#64748B"/></TextBlock>
+                    </CheckBox>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Style="{StaticResource Sub}" Margin="0,0,0,8" Text="Snapshots and backups of the server's configuration are never sent."/>
+              <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <StackPanel><TextBlock FontWeight="SemiBold" Text="Customer or group (optional)"/>
+                  <TextBox Text="{Binding Delivery.Group, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Customer or group" Margin="0,4,0,0"/></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock FontWeight="SemiBold" Text="Base folder at the collector (optional)"/>
+                  <TextBox Text="{Binding Delivery.Dir, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Base folder" Margin="0,4,0,0"/></StackPanel>
+              </Grid>
+              <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <StackPanel><TextBlock FontWeight="SemiBold" Text="ssh key file on the server (optional)"/>
+                  <TextBox Text="{Binding Delivery.KeyFile, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Key file on the server" Margin="0,4,0,0"/></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock FontWeight="SemiBold" Text="known_hosts file on the server (optional)"/>
+                  <TextBox Text="{Binding Delivery.KnownHosts, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Known hosts file on the server" Margin="0,4,0,0"/></StackPanel>
+              </Grid>
+              <CheckBox IsChecked="{Binding Delivery.OnlyWhenFailed}" Content="Send only when something failed or was rolled back" Margin="0,2"/>
+              <CheckBox IsChecked="{Binding Delivery.AllowUnverified}" Content="Accept a size-only check when the server has no SHA-256 tool (not recommended)" Margin="0,2,0,8"/>
+              <TextBlock Foreground="#B91C1C" TextWrapping="Wrap" Text="{Binding Delivery.Problems}" Visibility="{Binding Delivery.HasProblems, Converter={StaticResource BoolToVis}}" Margin="0,0,0,6"/>
+              <TextBlock TextWrapping="Wrap" Text="{Binding Delivery.Preview}" Margin="0,0,0,8"/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                <Button Style="{StaticResource Primary}" Content="Save destination" Command="{Binding Delivery.SaveProfileCommand}" Margin="0,0,8,0"/>
+                <Button Content="Remove" Command="{Binding Delivery.RemoveProfileCommand}"/>
+              </StackPanel>
+
+              <TextBlock FontWeight="SemiBold" Text="Last delivery of the open results"/>
+              <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,2,0,6" Text="{Binding Delivery.StatusText}"/>
+              <ItemsControl ItemsSource="{Binding Delivery.Records}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,0,0,8">
+                      <TextBlock><Run Text="{Binding Destination, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding Words, Mode=OneWay}"/></TextBlock>
+                      <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap"><Run Text="{Binding Files, Mode=OneWay}"/><Run Text=" file(s), "/><Run Text="{Binding Bytes, Mode=OneWay}"/><Run Text=" bytes, "/><Run Text="{Binding Detail, Mode=OneWay}"/></TextBlock>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Content="Refresh" Command="{Binding Delivery.RefreshCommand}" HorizontalAlignment="Left"/>
             </StackPanel>
           </ScrollViewer>
         </DockPanel>

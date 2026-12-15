@@ -8,6 +8,7 @@ namespace ScriptIX.App;
 public partial class App : Application
 {
     readonly FileCrashLog crash = new();
+    bool started;   // set once the main window is showing
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -22,6 +23,21 @@ public partial class App : Application
             a.SetObserved();
         };
 
+        try { StartMainWindow(e); }
+        catch (Exception ex) when (!started)
+        {
+            // A failure while building or showing the main window leaves nothing usable, so say so and exit
+            // instead of reporting "the app is still open" over a half-started window.
+            crash.Write("startup", ex);
+            MessageBox.Show(
+                "ScriptIX could not start.\n\nDetails were saved to:\n" + crash.Location,
+                AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    void StartMainWindow(StartupEventArgs e)
+    {
         var files = new DiskFileService();
         var services = new AppServices(new Services.WpfDialogService(), files, new Services.WpfClipboardService(),
                                        crash, new Services.WindowsShell());
@@ -31,6 +47,7 @@ public partial class App : Application
         window.Closing += (_, ev) => ev.Cancel = !vm.ConfirmClose();
         MainWindow = window;
         window.Show();
+        started = true;   // from here on an error is an ordinary one: the window is usable
 
         // A file passed on the command line (or "Open with") is opened like a dropped file.
         // Then the user clearly wants that file, so don't ask about restoring the last session.
@@ -44,8 +61,15 @@ public partial class App : Application
 
     void OnDispatcherException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        crash.Write("user interface", e.Exception);
+        crash.Write(started ? "user interface" : "startup", e.Exception);
         e.Handled = true;   // keep the app open
+        if (!started)
+        {
+            MessageBox.Show("ScriptIX could not start.\n\nDetails were saved to:\n" + crash.Location,
+                AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
         MessageBox.Show(
             "Something went wrong. Your work is safe and the app is still open.\n\nDetails were saved to:\n" + crash.Location,
             AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Warning);

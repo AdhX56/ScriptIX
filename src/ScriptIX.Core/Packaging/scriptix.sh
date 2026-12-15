@@ -1,13 +1,13 @@
 #!/bin/sh
 # scriptix {{PKGVERSION}} - runs the ScriptIX scripts installed on this server.
-# Strict POSIX sh: AIX 7.1+ ksh88, dash, bash, ksh93, mksh, busybox ash.
+# Strict POSIX sh: AIX 4.1+ Korn shell (ksh88), dash, bash, ksh93, mksh, busybox ash.
 
 # ---- safe environment --------------------------------------------------------
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 [ -d /usr/xpg4/bin ] && PATH=/usr/xpg4/bin:$PATH
 export PATH
 LC_ALL=C; LANG=C; export LC_ALL LANG
-unset CDPATH ENV BASH_ENV
+unset CDPATH ENV BASH_ENV TMPDIR LIBPATH LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT DYLD_LIBRARY_PATH DYLD_INSERT_LIBRARIES
 IFS=$(printf ' \t\n.'); IFS=${IFS%.}
 NL=$(printf '\n.'); NL=${NL%.}
 unset PERL5LIB PERL5OPT PERLLIB PERL5DB
@@ -55,6 +55,8 @@ scriptix - run the ScriptIX scripts on this server, or on others over ssh
 
   scriptix list                     scripts on this server
   scriptix scan [NAME...] [-q]      run the check scripts (they change nothing)
+       --ticket REF   --no-syslog   --debug    as for apply, below
+       --ship DEST    also send the reports of each scan to another server or folder
   scriptix status                   last result of every script
   scriptix results [NAME] [--all]   failed rules of the last run (--all: every rule)
   scriptix diff [NAME]              what changed between the last two runs
@@ -67,7 +69,7 @@ scriptix - run the ScriptIX scripts on this server, or on others over ssh
        --report F.html   --results F.xml   --results-arf F.xml   --csv F   files to write
        --tailoring-file F   --set NAME=VALUE   --rule ID   --skip-rule ID   --benchmark-id ID
        --remediate       fix what failed (it asks first, -y: no question), then scan again.
-                         The fixes in a SCAP file have no undo: take a backup, try a test server first.
+                         A pre-change config snapshot and failure rollback are automatic; keep an independent backup for packages, databases and external state.
        -v   every command and its output            -q   only the last line
   scriptix add FILE.xml --profile P [--name N]   keep it as a check script, for scan, schedule and ssh
   scriptix report [NAME | RESULTS]  a web page of the last run (--html F, --results F, --results-arf F, --csv F)
@@ -84,13 +86,48 @@ scriptix - run the ScriptIX scripts on this server, or on others over ssh
        -f FILE    servers from a file, one per line     -s NAME    only this script
        -i KEY     ssh key file                          -p PORT    ssh port (or HOST:PORT)
        --sudo     for a user that is not root           -q         only the summary
+       --via M    how the script is copied: pipe (default), scp, scp-old, sftp or rsync
+                  (without --via a terminal is asked when a script changes the servers)
+       --jump H   go through a bastion first: user@bastion[:port], several hops separated by commas
+       --ssh-opt K=V   an extra ssh option for old servers, e.g. HostKeyAlgorithms=+ssh-rsa (repeat it for more)
        --apply NAME   run a script that changes them (each asks first, -y: no question)
+       --ticket REF   a change ticket, recorded on each server (log, audit trail, syslog)
+       --ship DEST    also send each server's reports to a collector (see scriptix ship); --ship-key/-port/-when
+       --max-fail N   stop starting new servers after N have failed (--apply: 1, so a bad change
+                      reaches one server, not all; checks: 0 = never stop)   --continue-on-fail
+       --window HH:MM-HH:MM   change window; each server refuses to change outside it
+       --no-syslog    keep the audit events out of syslog on the servers
   scriptix servers                  last result of every server
        results, diff and export take  --host HOST  for one of them
 
+  scriptix preflight [NAME]         is this server ready? privileges, script integrity, disk space, lock, tools
+                                    (read-only; exit 0 ready, 3 not ready). Do this before the first apply.
   scriptix preview NAME             show what a script would change
   scriptix apply NAME [OPTIONS]     run a script that changes the server (it asks first)
   scriptix undo [MANIFEST]          put back what the last apply changed
+                                    --only ID,ID  undo only those rules    --dry-run  show, change nothing
+  scriptix snapshot NAME            back up the config files and system state now (no change made)
+  scriptix exceptions [list]        accepted risks: rules to skip, with owner, reason and expiry date
+  scriptix exceptions add ID --until YYYY-MM-DD --reason TEXT [--owner NAME] [--ticket REF]
+  scriptix exceptions remove ID
+  scriptix ship DEST... [NAME]      send the last reports and logs of NAME to another server or folder
+                                    DEST is [USER@]HOST:DIR (ssh key login) or an absolute folder (NFS share).
+                                    The originals stay here. Never sent: snapshots and backups.
+       --ship-key FILE  --ship-port N  --ship-when always|fail
+  scriptix collect [NAME] --to DEST [--include CATS] [--to DEST2 --include CATS2]   verified copy of the last run to a collector
+                                    DEST is [USER@]HOST[:PORT] (ssh key login) or an absolute folder. CATS: reports,csv,summary,
+                                    logs,audit,debug,changes or all. Layout: DIR/HOST/YYYY/MM/DD/RUN-ID/ with manifest.json.
+                                    Nothing is overwritten; the originals stay here; snapshots/backups are never sent.
+       --dir DIR  --group G  --key FILE  --known-hosts FILE  --allow-unverified  --list  --status  --retry
+  scriptix audit [NAME]             who ran what: the audit trail of the last run (the same lines go to syslog)
+  scriptix summary [NAME]           the last run as JSON: state, exit code, counts, ticket, folder
+  scriptix restore NAME DIR|TAR     put every backed-up config file back (-y: no questions)
+                                    Production options of apply: --prod --rollback off|fail|health
+                                    --confirm-window SEC --health-cmd CMD --snapshot-paths /a,/b
+                                    --ticket REF (change ticket, kept in the log, audit trail and syslog)
+                                    --require-signature (optional; off by default) --collect DEST (see scriptix collect)
+                                    --debug (debug_*.txt for a bug report) --no-syslog --preflight
+                                    --no-snapshot. After a window starts: scriptix apply NAME --keep | --revert
 
   scriptix add FILE.sh              add a script made by ScriptIX (or a SCAP file, see above)
   scriptix remove NAME              remove an added script
@@ -105,8 +142,9 @@ scriptix - run the ScriptIX scripts on this server, or on others over ssh
 
 Run it as root. Results are kept in /var/lib/scriptix (the last 30 scans).
 ssh asks for passwords itself. They are never stored.
-Exit codes: 0 all passed, 1 a rule failed, 2 usage error, 3 cannot run.
-Scanning needs only sh and awk. Reading a SCAP file also needs perl (AIX has it).
+Exit codes: 0 all passed, 1 a rule failed, 2 usage error, 3 cannot run (not root, lock held, low disk space,
+            script changed), 4 interrupted, 5 rolled back automatically (apply).
+Scanning needs only sh and awk. SCAP commands require Perl 5.8+; legacy AIX may need Perl installed separately.
 EOF
 }
 
@@ -239,16 +277,32 @@ EOF
 
 do_scan() {
   need_root
-  sc_q=0; sc_names=''
+  sc_q=0; sc_names=''; sc_x=''; sc_w=''; sc_w2=''
   for sc_a in "$@"; do
+    if [ -n "$sc_w2" ]; then
+      case "$sc_a" in ''|*[!A-Za-z0-9@._:/~-]*) die "bad value for $sc_w2: $sc_a" 2 ;; esac
+      sc_x="$sc_x $sc_w2=$sc_a"; sc_w2=''; continue
+    fi
+    if [ -n "$sc_w" ]; then
+      good_ticket "$sc_a" || die "--ticket is up to 64 letters, digits, dot, underscore, slash or hyphen" 2
+      sc_x="$sc_x --ticket=$sc_a"; sc_w=''; continue
+    fi
     case "$sc_a" in
       -q|--quiet) sc_q=1 ;;
+      --ticket) sc_w=1 ;;
+      --ticket=*) good_ticket "${sc_a#--ticket=}" || die "--ticket is up to 64 letters, digits, dot, underscore, slash or hyphen" 2
+        sc_x="$sc_x $sc_a" ;;
+      --no-syslog|--debug) sc_x="$sc_x $sc_a" ;;
+      --ship|--ship-key|--ship-port|--ship-when) sc_w2=$sc_a ;;
+      --ship=*|--ship-key=*|--ship-port=*|--ship-when=*) sc_x="$sc_x $sc_a" ;;
       -*) die "unknown option: $sc_a" 2 ;;
       *) sc_a=${sc_a#scriptix_}; sc_a=${sc_a%.sh}
          good_name "$sc_a" || die "bad script name: $sc_a" 2
          sc_names="$sc_names $sc_a" ;;
     esac
   done
+  [ -z "$sc_w" ] || die "--ticket needs a reference" 2
+  [ -z "$sc_w2" ] || die "$sc_w2 needs a value" 2
   [ -n "$sc_names" ] || sc_names=$(check_names)
   [ -n "$sc_names" ] || die "no check script is installed (scriptix add FILE.sh)" 3
   lock
@@ -264,8 +318,8 @@ do_scan() {
     # run folders are named by the second: never two in the same one
     case "$(runs "$sc_n" | tail -n 1)" in *_$(date +%Y%m%d_%H%M%S)) sleep 1 ;; esac
     sc_old=$(last_csv "$sc_n")
-    if [ "$sc_q" = 1 ]; then sh "$sc_f" -y >/dev/null 2>&1 </dev/null; sc_r=$?
-    else sh "$sc_f" -y </dev/null; sc_r=$?; fi
+    if [ "$sc_q" = 1 ]; then sh "$sc_f" -y $sc_x >/dev/null 2>&1 </dev/null; sc_r=$?
+    else sh "$sc_f" -y $sc_x </dev/null; sc_r=$?; fi
     sc_new=$(last_csv "$sc_n")
     cd /
     if [ "$sc_new" = "$sc_old" ] || [ -z "$sc_new" ]; then
@@ -384,12 +438,51 @@ do_export() {
   cat "$ex_f"
 }
 
+# ext_sig FILE : checks FILE.sig from OUTSIDE the script, so a tampered script cannot skip the check.
+#   0 verified by a trusted key in /etc/scriptix/trusted_keys   1 a signature is present and does NOT verify
+#   2 cannot tell (no .sig, no openssl, no trusted key)
+ext_sig() {
+  es_s="$1.sig"; es_k=/etc/scriptix/trusted_keys
+  [ -f "$es_s" ] || return 2
+  have openssl || return 2
+  [ -d "$es_k" ] && [ ! -h "$es_k" ] || return 2
+  es_t="$STATE/.sig.$$"
+  sed '/^#/d' "$es_s" | tr -d ' \t\r\n' | fold -w 64 > "$es_t.b64"; echo >> "$es_t.b64"
+  if ! openssl base64 -d -in "$es_t.b64" -out "$es_t.bin" 2>/dev/null || [ ! -s "$es_t.bin" ]; then rm -f "$es_t.b64" "$es_t.bin"; return 1; fi
+  es_n=0
+  for es_p in "$es_k"/*.pem; do
+    [ -f "$es_p" ] && [ ! -h "$es_p" ] || continue
+    es_n=1
+    if openssl dgst -sha256 -verify "$es_p" -signature "$es_t.bin" "$1" >/dev/null 2>&1; then rm -f "$es_t.b64" "$es_t.bin"; return 0; fi
+  done
+  rm -f "$es_t.b64" "$es_t.bin"
+  [ "$es_n" = 1 ] && return 1
+  return 2
+}
+
 do_apply() {
   need_root
   [ $# -ge 1 ] || die "which script? See: scriptix list" 2
   ap_f=$(find_script "$1") || die "no script named $1" 2
   ap_n=${1#scriptix_}; ap_n=${ap_n%.sh}
   shift
+  ap_prod=''; ap_un=''
+  for ap_a in "$@"; do
+    case "$ap_a" in --prod) ap_prod=1 ;; --allow-unsigned) ap_un=1 ;; esac
+  done
+  # The script cannot vouch for itself (an edited script can simply skip its own checks),
+  # so this installed command verifies the detached signature before the script ever starts.
+  ap_s=2
+  # Signatures are off by default: checked only when the server requires them, or --require-signature is given.
+  case " $* " in *" --require-signature "*) ap_rq=1 ;; *) ap_rq='' ;; esac
+  if [ -n "$ap_rq" ] || [ -e /etc/scriptix/require_signed ]; then ext_sig "$ap_f"; ap_s=$?; fi
+  if [ "$ap_s" = 2 ] && [ -n "$ap_rq" ] && [ -z "$ap_un" ] && [ ! -e /etc/scriptix/require_signed ]; then
+    die "$ap_n cannot be verified (no SCRIPT.sig, no openssl, or no trusted key in /etc/scriptix/trusted_keys) and --require-signature was given. Not run." 3
+  fi
+  if [ "$ap_s" = 1 ]; then die "$ap_n has a signature that does NOT verify against /etc/scriptix/trusted_keys: it was changed or signed by another key. Not run." 3; fi
+  if [ "$ap_s" = 2 ] && [ -e /etc/scriptix/require_signed ]; then
+    die "$ap_n cannot be verified and /etc/scriptix/require_signed is set on this server: every modifying run needs a valid signature. Not run." 3
+  fi
   sh "$ap_f" --verify >/dev/null 2>&1 || die "$ap_n was changed, or it cannot be verified. Not run. See: scriptix verify" 3
   mkdir -p "$STATE/runs/$ap_n" && cd "$STATE/runs/$ap_n" || exit 3
   exec sh "$ap_f" "$@"
@@ -397,10 +490,18 @@ do_apply() {
 
 do_undo() {
   need_root
-  un_m=''; un_y=''
+  un_m=''; un_y=''; un_w=''; un_x=''; un_dry=''
   for un_a in "$@"; do
-    case "$un_a" in -y|--yes) un_y=--yes ;; -*) die "unknown option: $un_a" 2 ;; *) un_m=$un_a ;; esac
+    if [ -n "$un_w" ]; then un_x="$un_x $un_a"; un_w=''; continue; fi
+    case "$un_a" in
+      -y|--yes) un_y=--yes ;;
+      --dry-run) un_dry=--dry-run ;;
+      --only) un_w=1; un_x="$un_x --undo-only" ;;
+      -*) die "unknown option: $un_a" 2 ;;
+      *) un_m=$un_a ;;
+    esac
   done
+  [ -z "$un_w" ] || die "--only needs rule ids" 2
   if [ -z "$un_m" ]; then
     # newest change list that was not undone yet
     un_m=$(for un_f in "$STATE"/runs/*/scriptix_*/changes_*.manifest; do
@@ -425,9 +526,235 @@ do_undo() {
   fi
   un_d=${un_n:-undo}
   mkdir -p "$STATE/runs/$un_d" && cd "$STATE/runs/$un_d" || exit 3
-  sh "$un_s" --undo "$un_m" --yes; un_r=$?
-  [ "$un_r" = 0 ] && : > "$un_m.undone"
+  # shellcheck disable=SC2086
+  sh "$un_s" --undo "$un_m" --yes $un_dry $un_x; un_r=$?
+  [ "$un_r" = 0 ] && [ -z "$un_dry" ] && [ -z "$un_x" ] && : > "$un_m.undone"
   exit "$un_r"
+}
+
+good_ticket() { case "$1" in ''|*[!A-Za-z0-9._/-]*) return 1 ;; esac; [ "${#1}" -le 64 ]; }
+
+# last_file NAME PATTERN : the newest run folder's file that matches (apply, scan and checks alike)
+last_file() {
+  lf_n=$1; lf_p=$2
+  for lf_d in $(runs "$lf_n" | awk '{ a[NR] = $0 } END { for (i = NR; i > 0; i--) print a[i] }'); do
+    for lf_f in "$RUNS/$lf_n/$lf_d"/$lf_p; do
+      [ -f "$lf_f" ] && { printf '%s\n' "$lf_f"; return 0; }
+    done
+  done
+  return 1
+}
+# do_last WHAT PATTERN [NAME] : print the last audit trail or summary
+do_last() {
+  dl_w=$1; dl_p=$2; shift 2
+  pick_name "$1"; dl_n=$pn_n
+  dl_f=$(last_file "$dl_n" "$dl_p") || die "no $dl_w yet for $dl_n (it is written by every run of a ScriptIX 2.9.5 or newer script)" 3
+  msg "# $dl_f"
+  cat "$dl_f"
+}
+# ---- exceptions (accepted risks) -------------------------------------------------
+EXF=/etc/scriptix/exceptions.conf
+do_exceptions() {
+  ex_c=${1:-list}; [ $# -eq 0 ] || shift
+  case "$ex_c" in
+    list|ls)
+      [ -f "$EXF" ] || { msg "No exceptions. Add one: scriptix exceptions add ID --until YYYY-MM-DD --reason TEXT"; return 0; }
+      ex_t=$(date +%Y%m%d)
+      printf '%-22s %-11s %-9s %-12s %-14s %s\n' RULE UNTIL STATE OWNER TICKET REASON
+      awk -F'|' -v t="$ex_t" '/^[ \t]*#/ || NF < 2 { next }
+        { id = $1; u = $2; gsub(/^[ \t]+|[ \t]+$/, "", id); gsub(/ /, "", u); v = u; gsub(/-/, "", v)
+          st = (u !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) ? "INVALID" : ((v + 0 >= t + 0) ? "active" : "expired")
+          printf "%-22s %-11s %-9s %-12s %-14s %s\n", id, u, st, $3, $5, $4 }' "$EXF" ;;
+    add)
+      need_root
+      [ $# -ge 1 ] || die "scriptix exceptions add ID --until YYYY-MM-DD --reason TEXT" 2
+      ex_id=$1; shift; ex_u=''; ex_r=''; ex_o=''; ex_k=''
+      case "$ex_id" in ''|*[!A-Za-z0-9._:-]*) die "bad rule id: $ex_id" 2 ;; esac
+      while [ $# -gt 0 ]; do
+        [ $# -ge 2 ] || die "$1 needs a value" 2
+        case "$1" in
+          --until) ex_u=$2 ;; --reason) ex_r=$2 ;; --owner) ex_o=$2 ;; --ticket) ex_k=$2 ;;
+          *) die "unknown option: $1" 2 ;;
+        esac
+        shift 2
+      done
+      case "$ex_u" in [0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]) ;; *) die "--until must be a date like 2027-03-31 (every exception expires)" 2 ;; esac
+      [ "$(printf '%s' "$ex_u" | tr -d -)" -ge "$(date +%Y%m%d)" ] || die "--until is in the past" 2
+      [ -n "$ex_r" ] || die "--reason is required: say why the risk is accepted" 2
+      [ -z "$ex_k" ] || good_ticket "$ex_k" || die "bad --ticket" 2
+      [ -n "$ex_o" ] || ex_o=${SUDO_USER:-$(logname 2>/dev/null)}
+      [ -n "$ex_o" ] || ex_o=$(id -un)
+      ex_r=$(printf '%s' "$ex_r" | tr '|\012\015\011' '/   ' | cut -c1-200)
+      ex_o=$(printf '%s' "$ex_o" | tr -c 'A-Za-z0-9._-' '_')
+      mkdir -p "${EXF%/*}" && chmod 755 "${EXF%/*}" 2>/dev/null
+      [ -f "$EXF" ] || { (umask 077; printf '# ScriptIX accepted risks: RULE|until YYYY-MM-DD|owner|reason|ticket\n' > "$EXF"); }
+      chmod 600 "$EXF"
+      ex_t="$EXF.$$"
+      awk -F'|' -v id="$ex_id" '{ k = $1; gsub(/^[ \t]+|[ \t]+$/, "", k); if (k != id || /^[ \t]*#/) print }' "$EXF" > "$ex_t" \
+        && printf '%s|%s|%s|%s|%s\n' "$ex_id" "$ex_u" "$ex_o" "$ex_r" "$ex_k" >> "$ex_t" \
+        && chmod 600 "$ex_t" && mv "$ex_t" "$EXF" || { rm -f "$ex_t"; die "cannot write $EXF" 3; }
+      have logger && logger -t scriptix -p auth.notice "exception added by $(id -un) (operator ${SUDO_USER:-unknown}): rule $ex_id until $ex_u owner $ex_o ticket ${ex_k:--}" 2>/dev/null
+      msg "Exception added: $ex_id until $ex_u (owner $ex_o). Scripts skip this rule until that date." ;;
+    remove|rm)
+      need_root
+      [ $# -eq 1 ] || die "scriptix exceptions remove ID" 2
+      [ -f "$EXF" ] || die "no exceptions file" 3
+      awk -F'|' -v id="$1" '{ k = $1; gsub(/^[ \t]+|[ \t]+$/, "", k); if (/^[ \t]*#/ || k != id) print; else f = 1 } END { exit f ? 0 : 1 }' "$EXF" > "$EXF.$$" \
+        || { rm -f "$EXF.$$"; die "no exception for $1" 2; }
+      chmod 600 "$EXF.$$" && mv "$EXF.$$" "$EXF"
+      have logger && logger -t scriptix -p auth.notice "exception removed by $(id -un) (operator ${SUDO_USER:-unknown}): rule $1" 2>/dev/null
+      msg "Exception removed: $1" ;;
+    *) die "scriptix exceptions [list] | add ID --until DATE --reason TEXT | remove ID" 2 ;;
+  esac
+}
+
+# ---- shipping reports to another server or folder ---------------------------------
+SHIP_LIST=''; SHIP_KEY=''; SHIP_PORT=''; SHIP_WHEN=always
+ship_dest_ok() {
+  case "$1" in ''|*[!A-Za-z0-9@._:/~-]*|*..*) return 1 ;; esac
+  case "$1" in /*) return 0 ;; esac
+  case "$1" in [A-Za-z0-9_]*:?*) ;; *) return 1 ;; esac
+  return 0
+}
+# ship_opt OPT VALUE : one of the --ship options; sets the variables
+ship_opt() {
+  case "$1" in
+    --ship) ship_dest_ok "$2" || die "bad --ship destination: $2 (use [USER@]HOST:DIR or /absolute/folder)" 2
+      SHIP_LIST="$SHIP_LIST $2"; set -- $SHIP_LIST; [ $# -le 5 ] || die "--ship can be given up to 5 times" 2 ;;
+    --ship-key) case "$2" in ''|*[!A-Za-z0-9._/~-]*) die "bad --ship-key" 2 ;; esac; SHIP_KEY=$2 ;;
+    --ship-port) case "$2" in ''|*[!0-9]*) die "--ship-port must be a number" 2 ;; esac; SHIP_PORT=$2 ;;
+    --ship-when) case "$2" in always|fail) SHIP_WHEN=$2 ;; *) die "--ship-when must be always or fail" 2 ;; esac ;;
+  esac
+}
+# ship_dir DIR FAILED : send the reports in a run folder to every --ship destination. Never changes the exit code.
+ship_dir() {
+  [ -n "$SHIP_LIST" ] || return 0
+  sd_dir=$1; sd_nf=${2:-0}
+  if [ "$SHIP_WHEN" = fail ] && [ "$sd_nf" = 0 ]; then msg "Shipping: nothing failed, so nothing was sent."; return 0; fi
+  sd_t="$STATE/.ship.$$"
+  (umask 077; mkdir -p "$sd_t") 2>/dev/null || { err "scriptix: shipping skipped, no temporary folder"; return 0; }
+  sd_files=$(cd "$sd_dir" && for sd_f in run_*.txt history_*.txt results_*.csv summary_*.json audit_*.txt debug_*.txt *.html *.xml *.manifest scap.ref; do
+    [ -f "$sd_f" ] && printf '%s ' "$sd_f"
+  done)
+  [ -n "$sd_files" ] || { err "scriptix: shipping skipped, no report files in $sd_dir"; rm -rf "$sd_t"; return 0; }
+  sd_n=${sd_dir##*/}
+  if have gzip; then sd_a="$sd_t/$sd_n.tgz"; ( cd "$sd_dir" && tar cf - $sd_files ) | gzip -c > "$sd_a" 2>/dev/null
+  else sd_a="$sd_t/$sd_n.tar"; ( cd "$sd_dir" && tar cf - $sd_files ) > "$sd_a" 2>/dev/null; fi
+  [ -s "$sd_a" ] || { err "scriptix: shipping skipped, the archive could not be made"; rm -rf "$sd_t"; return 0; }
+  sd_c="$sd_a.sha256"
+  if have sha256sum; then ( cd "$sd_t" && sha256sum "${sd_a##*/}" ) > "$sd_c" 2>/dev/null
+  elif have shasum; then ( cd "$sd_t" && shasum -a 256 "${sd_a##*/}" ) > "$sd_c" 2>/dev/null
+  elif have openssl; then printf '%s  %s\n' "$(openssl dgst -sha256 "$sd_a" | awk '{ print $NF }')" "${sd_a##*/}" > "$sd_c"
+  else : > "$sd_c"; fi
+  for sd_d in $SHIP_LIST; do
+    case "$sd_d" in
+      /*) sd_r=$(mkdir -p "$sd_d" 2>&1 && cp "$sd_a" "$sd_c" "$sd_d"/ 2>&1); sd_rc=$? ;;
+      *)
+        if have ssh && have scp; then
+          sd_o="-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=3"
+          [ -z "$SHIP_KEY" ] || sd_o="$sd_o -i $SHIP_KEY"
+          sd_p1=''; sd_p2=''; [ -z "$SHIP_PORT" ] || { sd_p1="-p $SHIP_PORT"; sd_p2="-P $SHIP_PORT"; }
+          sd_h=${sd_d%%:*}; sd_q=${sd_d#*:}
+          sd_r=$(ssh $sd_o $sd_p1 "$sd_h" "mkdir -p $sd_q" 2>&1 < /dev/null && scp -q $sd_o $sd_p2 "$sd_a" "$sd_c" "$sd_h:$sd_q/" 2>&1 < /dev/null); sd_rc=$?
+        else sd_r='ssh or scp is not installed here'; sd_rc=1; fi ;;
+    esac
+    if [ "$sd_rc" = 0 ]; then
+      msg "Shipped ${sd_a##*/} to $sd_d"
+      have logger && logger -t scriptix -p auth.notice "reports shipped by $(id -un): $sd_n to $sd_d" 2>/dev/null
+    else
+      err "scriptix: WARNING: could not ship to $sd_d: $(printf '%s' "$sd_r" | tail -n 1). The files are still in $sd_dir"
+      have logger && logger -t scriptix -p auth.warning "shipping of $sd_n to $sd_d failed" 2>/dev/null
+    fi
+  done
+  rm -rf "$sd_t"
+  return 0
+}
+do_ship() {
+  need_root
+  ds_n=''
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --ship-key|--ship-port|--ship-when) [ $# -ge 2 ] || die "$1 needs a value" 2; ship_opt "$1" "$2"; shift 2 ;;
+      -*) die "unknown option: $1" 2 ;;
+      /*|*:*) ship_opt --ship "$1"; shift ;;
+      *) [ -z "$ds_n" ] || die "scriptix ship DEST... [NAME]" 2; ds_n=$1; shift ;;
+    esac
+  done
+  [ -n "$SHIP_LIST" ] || die "scriptix ship DEST... [NAME]  (DEST is [USER@]HOST:DIR or /absolute/folder)" 2
+  pick_name "$ds_n"; ds_n=$pn_n
+  ds_d=$(runs "$ds_n" | tail -n 1)
+  [ -n "$ds_d" ] || die "no run of $ds_n yet" 3
+  ds_c=$(last_csv "$ds_n"); ds_nf=1
+  [ -z "$ds_c" ] || ds_nf=$(counts "$ds_c" | awk '{ print $2 }')
+  ship_dir "$RUNS/$ds_n/$ds_d" "$ds_nf"
+}
+
+# collect: the generated script owns the engine, so this runs it with --collect-run on the last run folder
+do_collect() {
+  need_root
+  dc_n=''; dc_args=''; dc_mode=send; dc_cur=''
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --to) [ $# -ge 2 ] || die "--to needs a destination" 2; dc_args="$dc_args --collect $(quoted "$2")"; shift 2 ;;
+      --include) [ $# -ge 2 ] || die "--include needs categories" 2; dc_args="$dc_args --collect-files $(quoted "$2")"; shift 2 ;;
+      --dir) [ $# -ge 2 ] || die "--dir needs a name" 2; dc_args="$dc_args --collect-dir $(quoted "$2")"; shift 2 ;;
+      --group) [ $# -ge 2 ] || die "--group needs a name" 2; dc_args="$dc_args --collect-group $(quoted "$2")"; shift 2 ;;
+      --key) [ $# -ge 2 ] || die "--key needs a file" 2; dc_args="$dc_args --collect-key $(quoted "$2")"; shift 2 ;;
+      --port) [ $# -ge 2 ] || die "--port needs a number" 2; dc_args="$dc_args --collect-port $(quoted "$2")"; shift 2 ;;
+      --known-hosts) [ $# -ge 2 ] || die "--known-hosts needs a file" 2; dc_args="$dc_args --collect-known-hosts $(quoted "$2")"; shift 2 ;;
+      --allow-unverified) dc_args="$dc_args --collect-allow-unverified"; shift ;;
+      --list) dc_mode=list; shift ;;
+      --status) dc_mode=status; shift ;;
+      --retry) dc_mode=retry; shift ;;
+      -*) die "unknown option: $1" 2 ;;
+      *) [ -z "$dc_n" ] || die "scriptix collect [NAME] --to DEST" 2; dc_n=$1; shift ;;
+    esac
+  done
+  pick_name "$dc_n"; dc_n=$pn_n
+  dc_d=$(runs "$dc_n" | tail -n 1)
+  [ -n "$dc_d" ] || die "no run of $dc_n yet" 3
+  dc_r="$RUNS/$dc_n/$dc_d"
+  case "$dc_mode" in
+    list) ls -l "$dc_r" 2>/dev/null; return 0 ;;
+    status)
+      if [ -s "$dc_r/delivery_status.txt" ]; then cat "$dc_r/delivery_status.txt"; else echo "Nothing was sent from $dc_r yet."; fi
+      return 0 ;;
+  esac
+  [ "$dc_mode" = retry ] || [ -n "$dc_args" ] || die "scriptix collect [NAME] --to DEST [--include CATS]  (DEST is [USER@]HOST[:PORT] or /absolute/folder)" 2
+  dc_f=$(find_script "$dc_n") || die "no script named $dc_n" 2
+  eval "exec sh \"\$dc_f\" --collect-run \"\$dc_r\" $dc_args"
+}
+do_audit() { do_last "audit trail" 'audit_*.txt' "$@"; }
+do_summary() { do_last "summary" 'summary_*.json' "$@"; }
+
+# do_preflight [NAME] : the readiness report of a script, on this server. Read-only.
+do_preflight() {
+  [ $# -le 1 ] || die "scriptix preflight [NAME]" 2
+  if [ -n "$1" ]; then
+    pf_n=${1#scriptix_}; pf_n=${pf_n%.sh}
+    good_name "$pf_n" || die "bad script name: $1" 2
+  else
+    pf_n=$(all_scripts | awk 'NR == 1 { print $1 }')
+    [ -n "$pf_n" ] || die "no script is installed (scriptix add FILE.sh)" 3
+  fi
+  pf_f=$(find_script "$pf_n") || die "no script named $pf_n" 2
+  mkdir -p "$STATE/runs/$pf_n" 2>/dev/null && cd "$STATE/runs/$pf_n" || cd /
+  exec sh "$pf_f" --preflight
+}
+
+do_snapshot() {
+  need_root
+  [ $# -ge 1 ] || die "which script? See: scriptix list" 2
+  sn_n=$1; shift
+  do_apply "$sn_n" --snapshot-only "$@"
+}
+
+do_restore() {
+  need_root
+  [ $# -ge 2 ] || die "scriptix restore NAME DIR|TAR" 2
+  rt_n=$1; rt_p=$2; shift 2
+  case "$rt_p" in -*) die "give the snapshot folder or .tar after the script name" 2 ;; esac
+  do_apply "$rt_n" --restore-snapshot "$rt_p" "$@"
 }
 
 do_add() {
@@ -485,9 +812,12 @@ CONTENT="/usr/share/scriptix/content /usr/share/xml/scap/ssg/content"
 need_perl() {
   [ -f "$SCAPLIB/scap.pl" ] || die "$SCAPLIB/scap.pl is missing (install the package again)" 3
   for np_f in /usr/bin/perl /usr/opt/perl5/bin/perl /opt/freeware/bin/perl /usr/local/bin/perl; do
-    if [ -x "$np_f" ]; then PERL=$np_f; return 0; fi
+    if [ -x "$np_f" ] && "$np_f" -e 'exit($] >= 5.008 ? 0 : 1)' >/dev/null 2>&1; then
+      PERL=$np_f
+      return 0
+    fi
   done
-  die "SCAP files need perl, which is missing here. On Red Hat: dnf install perl-interpreter. On Debian and Ubuntu: apt install perl-base" 3
+  die "SCAP commands need Perl 5.8 or newer. Install a compatible Perl on AIX if it is not present; on Red Hat use dnf install perl-interpreter, and on Debian/Ubuntu use apt install perl-base." 3
 }
 # what the user gets is written with the user's own umask
 scap() { (umask "$UMASK0"; exec "$PERL" "$SCAPLIB/scap.pl" "$@"); }
@@ -682,7 +1012,7 @@ do_eval() {
     eval "set -- $SP"
     if ev_n=$(scap fix --type script --csv "$er_csv" --lib "$SCAPLIB" --out "$TMPD/fix.sh" "$@"); then
       msg ""
-      msg "Fixes for $ev_n failed rules. They come from the SCAP file and cannot be undone by ScriptIX: have a backup."
+      msg "Fixes for $ev_n failed rules come from the SCAP file. ScriptIX takes a mandatory pre-change config snapshot and enables failure rollback; package, database and external side effects may still require a separate backup."
       mkdir -p "$STATE/runs/${cp_name}_fix" && cd "$STATE/runs/${cp_name}_fix" || die "cannot create a folder for the fixes" 3
       # shellcheck disable=SC2086
       sh "$TMPD/fix.sh" $YES; ev_r=$?
@@ -854,6 +1184,8 @@ good_port() {
 ssh_do() {
   so_m=$1; so_c=$2
   set -- -a -x -o ConnectTimeout=15 -o ServerAliveInterval=30
+  [ -n "$SSH_JUMP" ] && set -- "$@" -o "ProxyJump=$SSH_JUMP"
+  for so_o in $SSH_OPTS; do set -- "$@" -o "$so_o"; done
   [ -n "$tg_port" ] && set -- "$@" -p "$tg_port"
   [ -n "$SSH_KEY" ] && set -- "$@" -i "$SSH_KEY"
   [ -n "$tg_user" ] && set -- "$@" -l "$tg_user"
@@ -865,6 +1197,42 @@ ssh_do() {
     tty) ssh "$@" -t "$tg_host" "sh -c '$so_c'" < /dev/tty ;;
     *) ssh "$@" -T "$tg_host" "sh -c '$so_c'" ;;
   esac
+}
+# xfer_do FILE DEST : copy FILE to DEST (relative to the login folder) the way --via says: scp, scp-old, sftp or rsync
+xfer_do() {
+  xf_f=$1; xf_d=$2; xf_u=$tg_host
+  [ -n "$tg_user" ] && xf_u=$tg_user@$tg_host
+  set -- -o ConnectTimeout=15
+  [ -n "$SSH_JUMP" ] && set -- "$@" -o "ProxyJump=$SSH_JUMP"
+  for xf_o in $SSH_OPTS; do set -- "$@" -o "$xf_o"; done
+  [ -n "$SSH_KEY" ] && set -- "$@" -i "$SSH_KEY"
+  [ -n "$SSH_MUX" ] && set -- "$@" -o "ControlPath=$SSH_MUX"
+  case "$SSH_VIA" in
+    scp|scp-old|sftp) [ -n "$tg_port" ] && set -- "$@" -P "$tg_port" ;;
+  esac
+  case "$SSH_VIA" in
+    scp) have scp || return 127; scp -q "$@" "$xf_f" "$xf_u:$xf_d" < /dev/tty ;;
+    scp-old) have scp || return 127; scp -O -q "$@" "$xf_f" "$xf_u:$xf_d" < /dev/tty ;;
+    sftp) have sftp || return 127; printf 'put "%s" "%s"\nbye\n' "$xf_f" "$xf_d" | sftp -q "$@" "$xf_u" ;;
+    rsync) have rsync || return 127
+      xf_e="ssh -o ConnectTimeout=15"
+      [ -n "$SSH_JUMP" ] && xf_e="$xf_e -o ProxyJump=$SSH_JUMP"
+      for xf_o in $SSH_OPTS; do xf_e="$xf_e -o $xf_o"; done
+      [ -n "$tg_port" ] && xf_e="$xf_e -p $tg_port"
+      [ -n "$SSH_KEY" ] && xf_e="$xf_e -i $SSH_KEY"
+      [ -n "$SSH_MUX" ] && xf_e="$xf_e -o ControlPath=$SSH_MUX"
+      rsync -q -e "$xf_e" "$xf_f" "$xf_u:$xf_d" < /dev/tty ;;
+    *) return 2 ;;
+  esac
+}
+# ssh_up : put the script on the current target, verified, in its own folder $s1_d (the way --via says)
+ssh_up() {
+  case "$SSH_VIA" in
+    ''|pipe) ssh_do plain "$s1_pre$s1_put" < "$s1_f"; return $? ;;
+  esac
+  ssh_do plain "${s1_pre}mkdir $s1_d" < /dev/null || return $?
+  xfer_do "$s1_f" "$s1_d/$s1_p" || { ssh_do plain "rm -rf $s1_d" < /dev/null; return 98; }
+  ssh_do plain "cd $s1_d || exit 96; sh $s1_p --verify 1>&2 || { cd; rm -rf $s1_d; exit 97; }" < /dev/null
 }
 ssh_end() {
   [ "$SSH_OPEN" = 1 ] && ssh_do close
@@ -887,11 +1255,12 @@ ssh_one() {
   s1_p=scriptix_$s1_n.sh
   s1_part=$s1_run/part
   s1_log=$s1_run/run_${tg_dir}_$s1_ts.txt
-  s1_pre="umask 077; PATH=\$PATH:/usr/local/bin:/opt/freeware/bin; export PATH; "
+  s1_pre="unset CDPATH ENV BASH_ENV IFS TMPDIR LIBPATH LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT DYLD_LIBRARY_PATH DYLD_INSERT_LIBRARIES PERL5LIB PERL5OPT PERLLIB PERL5DB; LC_ALL=C; LANG=C; export LC_ALL LANG; umask 077; PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH; "
   s1_put="mkdir $s1_d && cd $s1_d || exit 96; cat > $s1_p && sh $s1_p --verify 1>&2 || { cd; rm -rf $s1_d; exit 97; }; "
   s1_get="find scriptix_* -name results_\\*.csv -exec cat {} \\;"
   s1_y=-y
   [ -n "$SSH_APPLY" ] && s1_y=$SSH_YES
+  s1_y="$s1_y$SSH_XARGS"
   s1_rc=0
   if [ "$SSH_ASKS" = 1 ]; then
     # a question or sudo's password needs a terminal, so this takes three steps
@@ -899,7 +1268,7 @@ ssh_one() {
     [ "$SSH_SUDO" = 1 ] && s1_s='sudo '
     s1_clean=''
     [ -n "$SSH_APPLY" ] || s1_clean="${s1_s}rm -rf scriptix_*; "
-    ssh_do plain "$s1_pre$s1_put" < "$s1_f"; s1_rc=$?
+    ssh_up; s1_rc=$?
     if [ "$s1_rc" = 0 ]; then
       ssh_do tty "${s1_pre}cd $s1_d || exit 96; ${s1_s}sh $s1_p $s1_y; r=\$?; ${s1_s}$s1_get > out.csv; ${s1_clean}exit \$r"; s1_rc=$?
       if [ -n "$SSH_APPLY" ]; then s1_end="rm -f $s1_d/out.csv"; else s1_end="rm -rf $s1_d"; fi
@@ -931,6 +1300,7 @@ ssh_one() {
       255) so_state='no connection' ;;
       96) so_state='cannot write in the home folder there' ;;
       97) so_state='the script did not arrive whole, or cannot be verified there' ;;
+      98) so_state="the copy with $SSH_VIA failed (try --via with another method)" ;;
       0) [ -n "$SSH_APPLY" ] && so_state='cancelled' ;;
       *) so_state="no results (exit code $s1_rc)" ;;
     esac
@@ -952,6 +1322,8 @@ ssh_one() {
       QUIET=1; WR_CSV=$so_csv; O_CSV=''; O_ARF=''; O_HTML=$SSH_OUT/${tg_dir}_$s1_n.html; O_XCCDF=$SSH_OUT/${tg_dir}_$s1_n.xml
       write_reports && msg "Wrote $O_HTML and .xml" ) || err "scriptix: the report of $tg_dir could not be written"
   fi
+  set -f; so_nf=$(counts "$so_csv" | awk '{ print $2 }'); set +f
+  ship_dir "$s1_run" "${so_nf:-1}"
   prune "$s1_n"
   case "$s1_rc" in 0|1) return "$s1_rc" ;; esac
   so_state="not finished (exit code $s1_rc)"
@@ -962,14 +1334,14 @@ ssh_script() { if [ -n "$SSH_FILE" ]; then printf '%s\n' "$SSH_FILE"; else find_
 
 do_ssh() {
   need_root
-  SSH_PORT=''; SSH_KEY=''; SSH_SUDO=0; SSH_QUIET=0; SSH_APPLY=''; SSH_YES=''; SSH_MUX=''; SSH_OPEN=0; SSH_ASKS=0; SSH_TTY_OK=0
+  SSH_PORT=''; SSH_KEY=''; SSH_SUDO=0; SSH_QUIET=0; SSH_APPLY=''; SSH_YES=''; SSH_MUX=''; SSH_OPEN=0; SSH_ASKS=0; SSH_TTY_OK=0; SSH_VIA=''; SSH_JUMP=''; SSH_OPTS=''; SSH_XARGS=''; SSH_MAXFAIL=''
   dh_names=''; dh_hosts=''; dh_cont=''; SSH_OUT=''; SP=''; SREF=''; SEL=''
   while [ $# -gt 0 ]; do
     case "$1" in
       --*=*) dh_o=${1%%=*}; dh_v=${1#*=}; shift; set -- "$dh_o" "$dh_v" "$@" ;;
     esac
     case "$1" in
-      -p|-i|-f|-s|--apply|-c|--content|--profile|--tailoring-file|--tailoring|--benchmark-id|--set|--rule|--skip-rule|--out) [ $# -ge 2 ] || die "$1 needs a value" 2 ;;
+      -p|-i|-f|-s|--via|--jump|--ssh-opt|--apply|-c|--content|--profile|--tailoring-file|--tailoring|--benchmark-id|--set|--rule|--skip-rule|--out|--ticket|--max-fail|--window|--ship|--ship-key|--ship-port|--ship-when) [ $# -ge 2 ] || die "$1 needs a value" 2 ;;
     esac
     case "$1" in
       -p) SSH_PORT=$2; [ -n "$2" ] && good_port "$2" || die "bad port: $2" 2; shift ;;
@@ -987,7 +1359,24 @@ do_ssh() {
       --set) add_load set "$2"; shift ;;
       --rule|--skip-rule) SEL="$SEL $1 $(quoted "$2")"; shift ;;
       --out) SSH_OUT=$(abs "$2"); shift ;;
+      --ticket) good_ticket "$2" || die "--ticket is up to 64 letters, digits, dot, underscore, slash or hyphen" 2
+        SSH_XARGS="$SSH_XARGS --ticket=$2"; shift ;;
+      --no-syslog) SSH_XARGS="$SSH_XARGS --no-syslog" ;;
+      --max-fail) case "$2" in ''|*[!0-9]*) die "--max-fail needs a whole number (0 = never stop)" 2 ;; esac
+        SSH_MAXFAIL=$2; shift ;;
+      --continue-on-fail) SSH_MAXFAIL=0 ;;
+      --ship|--ship-key|--ship-port|--ship-when) ship_opt "$1" "$2"; shift ;;
+      --window) case "$2" in [0-2][0-9]:[0-5][0-9]-[0-2][0-9]:[0-5][0-9]) ;; *) die "--window must look like 22:00-04:00" 2 ;; esac
+        SSH_XARGS="$SSH_XARGS --window=$2"; shift ;;
       --sudo) SSH_SUDO=1 ;;
+      --jump) case "$2" in ''|*[!A-Za-z0-9._@:,-]*) die "--jump is user@bastion[:port], several hops separated by commas" 2 ;; esac; SSH_JUMP=$2; shift ;;
+      --ssh-opt) case "$2" in
+          HostKeyAlgorithms=*|PubkeyAcceptedAlgorithms=*|PubkeyAcceptedKeyTypes=*|KexAlgorithms=*|Ciphers=*|MACs=*|StrictHostKeyChecking=*|UserKnownHostsFile=*|GlobalKnownHostsFile=*|HostKeyAlias=*|PreferredAuthentications=*|IdentitiesOnly=*|AddressFamily=*|NumberOfPasswordPrompts=*|ConnectTimeout=*|ServerAliveInterval=*|ServerAliveCountMax=*|CheckHostIP=*|ForwardAgent=*)
+            case "${2#*=}" in *[!A-Za-z0-9+,._@:/-]*) die "--ssh-opt: the value has characters that are not allowed" 2 ;; esac
+            SSH_OPTS="$SSH_OPTS $2" ;;
+          *) die "--ssh-opt takes Key=Value with a key like HostKeyAlgorithms, KexAlgorithms, Ciphers, MACs, StrictHostKeyChecking, UserKnownHostsFile" 2 ;;
+        esac; shift ;;
+      --via) case "$2" in pipe|scp|scp-old|sftp|rsync) SSH_VIA=$2 ;; *) die "--via is one of: pipe scp scp-old sftp rsync" 2 ;; esac; shift ;;
       -y|--yes) SSH_YES=-y ;;
       -q|--quiet) SSH_QUIET=1 ;;
       -*) die "unknown option: $1" 2 ;;
@@ -1036,24 +1425,35 @@ do_ssh() {
   (: < /dev/tty) 2>/dev/null && SSH_TTY_OK=1
   [ -n "$SSH_APPLY" ] && [ -z "$SSH_YES" ] && SSH_ASKS=1
   [ "$SSH_SUDO" = 1 ] && [ "$SSH_TTY_OK" = 1 ] && SSH_ASKS=1
+  # asking on a terminal how the file should be copied (a script that changes servers, or sudo)
+  if [ "$SSH_ASKS" = 1 ] && [ "$SSH_TTY_OK" = 1 ] && [ -z "$SSH_VIA" ]; then
+    printf 'How should the script be copied to the server(s)?\n  1) over the ssh login (default)\n  2) scp\n  3) scp -O (old protocol, for AIX and old servers)\n  4) sftp\n  5) rsync\nChoose [1-5]: ' >&2
+    read dh_a < /dev/tty || dh_a=1
+    case "$dh_a" in 2) SSH_VIA=scp ;; 3) SSH_VIA=scp-old ;; 4) SSH_VIA=sftp ;; 5) SSH_VIA=rsync ;; *) SSH_VIA=pipe ;; esac
+  fi
+  case "$SSH_VIA" in ''|pipe) ;; *) [ "$SSH_TTY_OK" = 1 ] || die "--via $SSH_VIA needs a terminal (the password is asked there)" 3
+    SSH_ASKS=1 ;; esac
   [ "$SSH_ASKS" = 1 ] && [ "$SSH_TTY_OK" = 0 ] && die "there is no terminal to ask on (add -y to apply without a question)" 3
   # one shared connection per server, so a password is asked for once
   ssh -G -o ControlMaster=yes -o ControlPersist=600 localhost > /dev/null 2>&1 < /dev/null && SSH_MUX=$STATE/.cm.$$
   : > "$STATE/.ssh.$$"
   SSH_ON=1
-  dh_rc=0; dh_i=0
-  for dh_h in "$@"; do
-    dh_i=$((dh_i + 1))
+  # A rollout that changes servers stops at the first server that fails, so a bad change reaches one server, not all.
+  [ -n "$SSH_MAXFAIL" ] || { [ -n "$SSH_APPLY" ] && SSH_MAXFAIL=1 || SSH_MAXFAIL=0; }
+  dh_rc=0; dh_i=0; dh_total=$#; dh_nf=0
+  while [ $# -gt 0 ]; do
+    dh_h=$1; shift
+    dh_i=$((dh_i + 1)); dh_hf=0
     split_target "$dh_h"
-    [ "$SSH_QUIET" = 1 ] || { msg ""; msg "==== $dh_h  ($dh_i of $#)"; }
+    [ "$SSH_QUIET" = 1 ] || { msg ""; msg "==== $dh_h  ($dh_i of $dh_total)"; }
     if [ -n "$SSH_MUX" ]; then
       if ssh_do open; then SSH_OPEN=1
       else
         printf '%-24s %-18s %s\n' "$tg_dir" - 'no connection' >> "$STATE/.ssh.$$"
-        dh_rc=3; continue
+        dh_rc=3; dh_hf=1
       fi
     fi
-    for dh_n in $dh_names; do
+    [ "$dh_hf" = 1 ] || for dh_n in $dh_names; do
       ssh_one "$dh_n" "$(ssh_script "$dh_n")"; dh_r=$?
       if [ -n "$so_csv" ]; then
         set -f; dh_c=$(counts "$so_csv"); set +f
@@ -1064,12 +1464,22 @@ do_ssh() {
       fi
       case "$dh_r" in
         0) ;;
-        1) [ "$dh_rc" = 0 ] && dh_rc=1 ;;
-        *) dh_rc=3 ;;
+        1) [ "$dh_rc" = 0 ] && dh_rc=1; dh_hf=1 ;;
+        *) dh_rc=3; dh_hf=1 ;;
       esac
     done
     [ "$SSH_OPEN" = 1 ] && ssh_do close
     SSH_OPEN=0
+    if [ "$dh_hf" = 1 ]; then
+      dh_nf=$((dh_nf + 1))
+      if [ "$SSH_MAXFAIL" -gt 0 ] && [ "$dh_nf" -ge "$SSH_MAXFAIL" ] && [ $# -gt 0 ]; then
+        msg ""; msg "!!! STOPPED: $dh_nf server(s) failed, so the other $# were not touched (--continue-on-fail to go on)."
+        for dh_s in "$@"; do split_target "$dh_s"; printf '%-24s %-18s %s\n' "$tg_dir" - 'NOT STARTED (rollout stopped)' >> "$STATE/.ssh.$$"; done
+        have logger && logger -t scriptix -p auth.warning "ssh rollout stopped after $dh_nf failed server(s); $# not started" 2>/dev/null
+        dh_rc=3
+        break
+      fi
+    fi
   done
   msg ""
   printf '%-24s %-18s %7s %7s %8s\n' SERVER SCRIPT PASSED FAILED SKIPPED
@@ -1213,10 +1623,18 @@ case "$sx_c" in
   validate) do_validate "$@" ;;
   xccdf|oval|ds) do_oscap "$sx_c" "$@" ;;
   servers) do_servers ;;
+  preflight) do_preflight "$@" ;;
+  audit) do_audit "$@" ;;
+  ship) do_ship "$@" ;;
+  collect) do_collect "$@" ;;
+  exceptions) do_exceptions "$@" ;;
+  summary) do_summary "$@" ;;
   preview) [ $# -ge 1 ] || die "which script? See: scriptix list" 2
     sx_n=$1; shift; do_apply "$sx_n" --dry-run "$@" ;;
   apply) do_apply "$@" ;;
   undo) do_undo "$@" ;;
+  snapshot) do_snapshot "$@" ;;
+  restore) do_restore "$@" ;;
   add) do_add "$@" ;;
   remove) do_remove "$@" ;;
   verify) do_verify ;;

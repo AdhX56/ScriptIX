@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using ScriptIX;
 using ScriptIX.Packaging;
@@ -6,16 +7,46 @@ using ScriptIX.Scap;
 
 // Headless ScriptIX: the same Core as the app, for automation and CI.
 
+bool acceptNonCis = false;
+// a file that is not CIS and not ScriptIX's own is only read after a yes: --accept-non-cis, or an answer on the terminal
+bool IsNessus(string file)
+{
+    using var f = File.OpenRead(file);
+    var buf = new byte[65536];
+    var n = f.Read(buf, 0, buf.Length);
+    return Encoding.UTF8.GetString(buf, 0, n).Contains("NessusClientData", StringComparison.Ordinal);
+}
+
+bool AcceptNonCis(SourceKind kind, string input)
+{
+    if (acceptNonCis) return true;
+    var what = FormatDetector.Describe(kind);
+    if (Console.IsInputRedirected || Console.IsErrorRedirected)
+    {
+        Console.Error.WriteLine($"{input} is {what}, not a CIS Benchmark. Add --accept-non-cis to read its findings as rules to review.");
+        return false;
+    }
+    Console.Error.Write($"{input} is {what}, not a CIS Benchmark. Read it as findings (rules to review, no fixes invented)? [y/N] ");
+    var answer = Console.ReadLine();
+    return answer != null && answer.Trim().StartsWith("y", StringComparison.OrdinalIgnoreCase);
+}
+
 static int Usage(string? error = null)
 {
     if (error != null) Console.Error.WriteLine("Error: " + error);
     Console.Error.WriteLine("""
 usage:
-  scriptix-cli generate INPUT [--out DIR] [--profile ID] [--all] [--check | --check-only] [--timeout N] [--stop-on-fail] [--no-redact]
+  Files that are not CIS (Nessus, Lynis, scanner tables, STIG or vendor PDFs) are asked about first; --accept-non-cis answers yes.
+  scriptix-cli generate INPUT [--out DIR] [--profile ID] [--all] [--check | --check-only] [--timeout N] [--stop-on-fail] [--no-redact] [--no-verbose] [--aix-strict] [--max-compat --max-compat-profile PROFILE]
+      --aix-strict: AIX-only output; blocks Bash and known non-portable constructs, and refuses execution off AIX.
+      --max-compat: conservative POSIX-sh profile; --max-compat-profile Auto|AIX|Ubuntu|Debian|RHEL|CentOS|Rocky Linux|AlmaLinux|Oracle Linux|Amazon Linux|Fedora|Alpine|SUSE Linux Enterprise|openSUSE|Solaris|Illumos|FreeBSD|OpenBSD|NetBSD|Generic POSIX Unix.
+      Recovery safety for every modifying apply script: a pre-change configuration snapshot is mandatory and failure rollback defaults to on.
+      [--prod] [--rollback fail|health|off] [--confirm-window SEC] [--health-cmd CMD] [--snapshot-paths /a,/b]
+      --no-snapshot is runtime-only: pass it to the generated script to request an opt-out; the target requires exact YES twice. -y cannot bypass.
       INPUT: rules .csv/.json, SCAP .xml, CIS benchmark .pdf (experimental), or a command list .txt/.sh
       Rules: the ticked rules are used (--all: every rule with a fix; risky ones too, so be careful).
       --check-only: one script that checks every rule of the profile and changes nothing.
-  scriptix-cli validate INPUT       report status counts, problems and portability notes
+  scriptix-cli validate INPUT [--aix-strict]  report status counts, problems and portability notes
   scriptix-cli profiles FILE.xml|.pdf  list the profiles in a SCAP file or CIS PDF
 
  SCAP (also for generate: --tailoring FILE, --set NAME=VALUE, --benchmark ID)
@@ -30,7 +61,16 @@ usage:
   scriptix-cli cvss VECTOR                                       CVSS 2.0 / 3.0 / 3.1 score
 
  Servers
+  scriptix-cli keygen [--out DIR] [--name NAME] [--password-env VAR]   make a signing key pair (NAME.key private, NAME.pem public for /etc/scriptix/trusted_keys/)
+  scriptix-cli sign SCRIPT.sh... --key NAME.key [--signer NAME] [--password-env VAR]   write SCRIPT.sh.sig. Optional: a server checks it only when signing is turned on (--require-signature or /etc/scriptix/require_signed). Sign the script LAST: any later change breaks it
+  scriptix-cli verify-sig SCRIPT.sh --pub NAME.pem                     check SCRIPT.sh.sig against a public key
   scriptix-cli package [SCRIPT.sh...] [--content FILE.xml] [--type deb,rpm,aixrpm,aix] [--out DIR]   packages with the scriptix command, these scripts and SCAP files
+  scriptix-cli handoff SCRIPT.sh [--check] [--out DIR] [--gzip] [--chunk KB]
+      A folder to carry to a server with no connection from this PC: the script, run.sh (checks it, runs it, keeps the results),
+      README.txt and paste parts for a console. --check = a check script (runs without questions); --gzip = smaller parts
+      (the server needs gzip); --chunk = size of one paste part in KB (default 12).
+  scriptix-cli serve DIR [--bind IP] [--port N] [--minutes N]    lets servers download the files of DIR from this PC for a while
+                                                                 (prints the curl, wget and perl commands to type on the server)
   scriptix-cli matrix RESULTS... [--out F.csv]                   several servers' results side by side
   scriptix-cli version
 """);
@@ -105,6 +145,47 @@ try
         case "version":
             Console.WriteLine($"{AppInfo.Name} {AppInfo.Version}");
             return 0;
+
+        case "keygen":
+        {
+            var dir = Opt("--out") ?? ".";
+            var name = Opt("--name") ?? "scriptix-signing";
+            var pwEnv = Opt("--password-env");
+            var pw = pwEnv == null ? null : Environment.GetEnvironmentVariable(pwEnv);
+            if (pwEnv != null && string.IsNullOrEmpty(pw)) return Usage($"environment variable {pwEnv} is empty or not set");
+            Directory.CreateDirectory(dir);
+            var kid = ScriptSigner.GenerateKeyPair(Path.Combine(dir, name + ".key"), Path.Combine(dir, name + ".pem"), pw);
+            Console.WriteLine($"Private key: {Path.Combine(dir, name + ".key")}  (keep it secret; it never goes to a server)");
+            Console.WriteLine($"Public key:  {Path.Combine(dir, name + ".pem")}  (copy to /etc/scriptix/trusted_keys/ on each server, owner root, not writable by others)");
+            Console.WriteLine($"Key id:      {kid}");
+            return 0;
+        }
+
+        case "sign":
+        {
+            var key = Opt("--key");
+            var pwEnv = Opt("--password-env");
+            var pw = pwEnv == null ? null : Environment.GetEnvironmentVariable(pwEnv);
+            if (key == null) return Usage("sign needs --key NAME.key");
+            var signer = Opt("--signer") ?? Environment.UserName;
+            if (a.Count < 1) return Usage("give at least one script to sign");
+            if (a.FirstOrDefault(x => x.StartsWith('-')) is { } badSignOpt) return Usage("unknown option: " + badSignOpt);
+            foreach (var f in a.ToList())
+            {
+                var (sig, kid) = ScriptSigner.Sign(f, key, pw, signer);
+                Console.WriteLine($"Signed {f} -> {sig}  (key id {kid})");
+            }
+            return 0;
+        }
+
+        case "verify-sig":
+        {
+            var pub = Opt("--pub");
+            if (pub == null || a.Count != 1) return Usage("verify-sig SCRIPT.sh --pub NAME.pem");
+            var ok = ScriptSigner.Verify(a[0], pub);
+            Console.WriteLine(ok ? $"OK: {a[0]} is signed by key id {ScriptSigner.KeyIdFromPublicPem(pub)}" : $"FAILED: {a[0]}.sig does not verify against {pub}");
+            return ok ? 0 : 1;
+        }
 
         case "profiles":
         {
@@ -247,6 +328,54 @@ try
             return 0;
         }
 
+        case "handoff":
+        {
+            var outDir = Opt("--out") ?? ".";
+            bool check = Flag("--check"), gzip = Flag("--gzip");
+            var chunk = int.Parse(Opt("--chunk") ?? "12", CultureInfo.InvariantCulture);
+            if (a.Count != 1) return Usage("handoff needs one script file");
+            var file = a[0];
+            var name = Path.GetFileName(file);
+            var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            var files = Handoff.Build(SshRun.Script(name, check), File.ReadAllBytes(file), new HandoffOptions(stamp, gzip, chunk));
+            var dir = Path.Combine(outDir, "scriptix_handoff_" + stamp);
+            foreach (var (n, data) in files)
+            {
+                var path = Path.Combine(dir, n);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, data);
+            }
+            Console.WriteLine(dir);
+            Console.Error.WriteLine($"{files.Count} files. Start with README.txt.");
+            return 0;
+        }
+
+        case "serve":
+        {
+            var bindText = Opt("--bind") ?? "0.0.0.0";
+            var port = int.Parse(Opt("--port") ?? "8080", CultureInfo.InvariantCulture);
+            var minutes = int.Parse(Opt("--minutes") ?? "30", CultureInfo.InvariantCulture);
+            if (a.Count != 1) return Usage("serve needs one folder");
+            if (!IPAddress.TryParse(bindText, out var bind)) return Usage("--bind needs an IP address, like 192.168.1.5");
+            var served = Directory.GetFiles(a[0]).Where(f => !Path.GetFileName(f).StartsWith('.')).ToList();
+            if (served.Count == 0) return Usage("the folder has no files");
+            var map = served.ToDictionary(f => Path.GetFileName(f), f => File.ReadAllBytes(f));
+            var token = PullServer.NewToken();
+            var hosts = bind.Equals(IPAddress.Any) ? PullServer.LocalAddresses() : new List<string> { bind.ToString() };
+            if (hosts.Count == 0) hosts.Add("PC_ADDRESS");
+            Console.WriteLine($"Serving {map.Count} file(s) on port {port} for {minutes} minutes. Press Ctrl+C to stop.");
+            Console.WriteLine("Plain http, no encryption: use it on a network you trust. Windows may ask to allow the firewall: allow it for private networks.");
+            Console.WriteLine();
+            Console.WriteLine("On the server, in an empty folder (use the first command that works):");
+            foreach (var h in hosts) { Console.WriteLine($"  --- from {h} ---"); Console.Write(Handoff.PullCommands(h, port, token, map.Keys.OrderBy(x => x, StringComparer.Ordinal))); }
+            if (map.ContainsKey("run.sh")) Console.WriteLine("Then:  sh run.sh   (it checks every file before it runs anything)");
+            using var cts = new CancellationTokenSource();
+            Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+            await PullServer.Serve(bind, port, token, map, TimeSpan.FromMinutes(minutes), line => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {line}"), cts.Token);
+            Console.WriteLine("Stopped.");
+            return 0;
+        }
+
         case "matrix":
         {
             var path = Opt("--out");
@@ -262,7 +391,18 @@ try
             var outDir = Opt("--out") ?? ".";
             var profile = Opt("--profile");
             var timeout = int.Parse(Opt("--timeout") ?? "60", System.Globalization.CultureInfo.InvariantCulture);
-            bool all = Flag("--all"), check = Flag("--check"), checkOnly = Flag("--check-only"), stop = Flag("--stop-on-fail"), noRedact = Flag("--no-redact");
+            bool all = Flag("--all"), check = Flag("--check"), checkOnly = Flag("--check-only"), stop = Flag("--stop-on-fail"), noRedact = Flag("--no-redact"), noVerbose = Flag("--no-verbose");
+            bool prod = Flag("--prod"), noSnap = Flag("--no-snapshot"), aixStrict = Flag("--aix-strict");
+            _ = Flag("--snapshot"); // legacy no-op: modifying scripts always snapshot before changes
+            bool maxCompat = Flag("--max-compat");
+            var maxProfile = Opt("--max-compat-profile") ?? "Auto";
+            acceptNonCis = Flag("--accept-non-cis");
+            var rollback = Opt("--rollback") ?? "fail";
+            var confirmWindow = int.Parse(Opt("--confirm-window") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
+            var healthCmd = Opt("--health-cmd") ?? "";
+            var snapPaths = Opt("--snapshot-paths") ?? "";
+            if (noSnap) return Usage("--no-snapshot is a runtime-only opt-out. Generate the script with mandatory recovery enabled, then pass --no-snapshot when running it on the target; exact YES is required twice. -y cannot bypass.");
+            var safety = new SafetyOptions(true, prod, rollback, confirmWindow, healthCmd, snapPaths);
             if (a.Count < 1) return Usage("give exactly one input file");
             var input = a[0]; a.RemoveAt(0);
             var ext = Path.GetExtension(input).ToLowerInvariant();
@@ -276,10 +416,28 @@ try
             else
             {
                 ImportReport rep;
-                if (ext == ".xml") rep = LoadScap(input);
-                else if (ext == ".pdf") { using var st = File.OpenRead(input); rep = CisPdfImporter.Load(st, input); }
-                else if (ext == ".json") rep = RuleImporter.FromJson(File.ReadAllText(input), input);
-                else rep = RuleImporter.FromCsv(File.ReadAllText(input), input);
+                if (ext == ".xml" && !IsNessus(input)) rep = LoadScap(input);
+                else if (ext == ".pdf")
+                {
+                    using var st = File.OpenRead(input);
+                    var lines = CisPdfImporter.ReadText(st);
+                    var k = FormatDetector.DetectPdf(lines);
+                    if (k != SourceKind.CisPdf && !AcceptNonCis(k, input)) return 3;
+                    rep = k == SourceKind.CisPdf ? CisPdfImporter.Parse(lines, input) : ScannerImporters.FromOtherPdf(lines, input);
+                }
+                else
+                {
+                    var text = File.ReadAllText(input);
+                    var k = FormatDetector.DetectText(ext, text.Length > 65536 ? text[..65536] : text);
+                    if (k is SourceKind.Nessus or SourceKind.Lynis or SourceKind.ScannerCsv or SourceKind.Unknown && !AcceptNonCis(k, input)) return 3;
+                    rep = k switch
+                    {
+                        SourceKind.Nessus => ScannerImporters.FromNessus(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)), input),
+                        SourceKind.Lynis => ScannerImporters.FromLynis(text, input),
+                        SourceKind.ScannerCsv => ScannerImporters.FromScannerCsv(text, input),
+                        _ => ext == ".json" ? RuleImporter.FromJson(text, input) : RuleImporter.FromCsv(text, input),
+                    };
+                }
 
                 var rules = rep.Rules;
                 if (profile != null)
@@ -310,6 +468,10 @@ try
                 foreach (var b in Validator.Blocking(j.Items)) { Console.Error.WriteLine("BLOCKING " + b); problems++; }
                 foreach (var w in Validator.Warnings(j.Items)) Console.Error.WriteLine("warning  " + w);
                 foreach (var p in Validator.Portability(j.Items, 1000)) Console.Error.WriteLine("portable " + p);
+                if (aixStrict)
+                    foreach (var e in Validator.AixStrictErrors(j.Items)) { Console.Error.WriteLine("AIX-STRICT " + e); problems++; }
+                if (maxCompat)
+                    foreach (var e in Validator.MaxCompatibilityErrors(j.Items, maxProfile)) { Console.Error.WriteLine("MAX-COMPAT " + e); problems++; }
             }
             if (problems > 0) return 1;
             if (cmd == "validate") { Console.Error.WriteLine("OK"); return 0; }
@@ -317,7 +479,7 @@ try
             Directory.CreateDirectory(outDir);
             foreach (var j in jobs)
             {
-                var g = ScriptBuilder.Build(j, new ScriptOptions(j.Kind, stop, j.RequireRoot, timeout, !noRedact, j.ReadOnly));
+                var g = ScriptBuilder.Build(j, new ScriptOptions(j.Kind, stop || prod, j.RequireRoot, timeout, !noRedact, j.ReadOnly, aixStrict, maxCompat, maxProfile, !noVerbose), safety);
                 var path = Path.Combine(outDir, g.FileName);
                 new DiskFileService().WriteAllText(path, g.Content);
                 Console.WriteLine($"{path}\t{g.Count} commands\tsha256 {g.Sha256}");

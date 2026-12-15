@@ -34,9 +34,44 @@ public static class ScriptBuilder
         return s.Length > 200 ? s[..200] : s;
     }
 
-    public static GeneratedScript Build(ScriptJob job, ScriptOptions opt)
+    /// Checks the recovery settings. Modifying scripts always get a snapshot; the target runtime alone can authorize a one-run opt-out.
+    public static SafetyOptions CheckSafety(SafetyOptions s)
+    {
+        var mode = (s.Rollback ?? "fail").Trim().ToLowerInvariant();
+        if (Array.IndexOf(SafetyOptions.RollbackModes, mode) < 0) throw new FormatException("The rollback mode must be off, fail or health.");
+        var health = (s.HealthCommand ?? "").Trim();
+        var paths = string.Join(",", (s.SnapshotPaths ?? "").Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
+                                                        .Select(p => p.Trim()).Where(p => p.Length > 0));
+        foreach (var text in new[] { health, paths })
+        {
+            if (text.Contains("{{") || text.Contains("}}")) throw new FormatException("The health command and the snapshot paths may not contain {{ or }}.");
+            if (Control.IsMatch(text)) throw new FormatException("The health command must be one line, without control characters.");
+        }
+        foreach (var p in paths.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            if (!p.StartsWith('/')) throw new FormatException($"Snapshot paths must be absolute (start with /): {p}");
+        var confirm = Math.Clamp(s.ConfirmSeconds, 0, 86400);
+        return new SafetyOptions(true, s.Prod, mode, confirm, health, paths);
+    }
+
+    public static GeneratedScript Build(ScriptJob job, ScriptOptions opt, SafetyOptions? safety = null)
     {
         if (job.Items.Count == 0) throw new ArgumentException("A script needs at least one command.");
+        // Strict AIX mode deliberately narrows the script target and rejects known shell/utility extensions.
+        // The generated runtime also refuses execution on non-AIX hosts.
+        if (opt.AixStrict)
+        {
+            var aixErrors = Validator.AixStrictErrors(job.Items);
+            if (aixErrors.Count > 0)
+                throw new FormatException("Cannot build in AIX Strict mode:\n - " + string.Join("\n - ", aixErrors));
+        }
+        if (opt.MaxCompatibility)
+        {
+            var compatErrors = Validator.MaxCompatibilityErrors(job.Items, opt.MaxCompatibilityProfile);
+            if (compatErrors.Count > 0)
+                throw new FormatException("Cannot build in MAX Compatibility mode:\n - " + string.Join("\n - ", compatErrors));
+        }
+        // a check-only script changes nothing, so it has nothing to snapshot, guard or roll back
+        var sf = opt.ReadOnly ? new SafetyOptions(false) : CheckSafety(safety ?? new SafetyOptions());
         foreach (var i in job.Items)
             if ((i.Id + i.Title + i.Expected + i.Command + i.Data).Contains('\0'))
                 throw new FormatException($"{i.Id}: contains a NUL character, which a shell script can't hold.");
@@ -90,7 +125,17 @@ public static class ScriptBuilder
             .Replace("{{NEEDROOT}}", opt.RequireRoot ? "1" : "0")
             .Replace("{{TIMEOUT}}", Math.Clamp(opt.TimeoutSeconds, 0, 86400).ToString(System.Globalization.CultureInfo.InvariantCulture))
             .Replace("{{REDACT}}", opt.Redact ? "1" : "0")
-            .Replace("{{READONLY}}", opt.ReadOnly ? "1" : "0");
+            .Replace("{{VERBOSE}}", opt.Verbose ? "1" : "0")
+            .Replace("{{READONLY}}", opt.ReadOnly ? "1" : "0")
+            .Replace("{{AIXSTRICT}}", opt.AixStrict ? "1" : "0")
+            .Replace("{{MAXCOMPAT}}", opt.MaxCompatibility ? "1" : "0")
+            .Replace("{{MAXPROFILE}}", Q(opt.MaxCompatibilityProfile))
+            .Replace("{{SNAPSHOT}}", sf.Snapshot ? "1" : "0")
+            .Replace("{{PROD}}", sf.Prod ? "1" : "0")
+            .Replace("{{ROLLBACK}}", Q(sf.Rollback))
+            .Replace("{{CONFIRM}}", sf.ConfirmSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Replace("{{HEALTH}}", Q(sf.HealthCommand))
+            .Replace("{{SNAPPATHS}}", Q(sf.SnapshotPaths));
         if (!body.EndsWith('\n')) body += "\n";
         // these two go in by position, so user text is never treated as a placeholder
         var part = body.Split("{{ITEMS}}\n");
@@ -98,12 +143,16 @@ public static class ScriptBuilder
         var oval = OvalData(items);
         body = part[0] + lines + rest[0] + oval + rest[1];
 
-        var sha = Hex(SHA256.HashData(Encoding.UTF8.GetBytes(body)));
-        var input = Hex(SHA256.HashData(Encoding.UTF8.GetBytes(lines + oval + "|" + opt))).Substring(0, 16);
+        var bodyBytes = Encoding.UTF8.GetBytes(body);
+        var sha = Hex(SHA256.HashData(bodyBytes));
+        var cksum = PosixCksum(bodyBytes);
+        // the default safety settings add nothing, so the hash of a plain script stays as it was
+        var safetyText = sf.IsDefault || opt.ReadOnly ? "" : "|" + sf;
+        var input = Hex(SHA256.HashData(Encoding.UTF8.GetBytes(lines + oval + "|" + opt + safetyText))).Substring(0, 16);
 
         var header = new StringBuilder()
             .Append("#!/bin/sh\n")
-            .Append($"# {AppInfo.Name} {AppInfo.Version} - {kind} script for Linux and AIX (POSIX sh)\n")
+            .Append($"# {AppInfo.Name} {AppInfo.Version} - {kind} script for {(opt.MaxCompatibility ? $"MAX Compatibility ({opt.MaxCompatibilityProfile}, POSIX sh)" : opt.AixStrict ? "AIX (AIX Strict, POSIX sh)" : "Linux and AIX (POSIX sh)")}\n")
             .Append($"# Commands: {items.Count}   Flagged risky: {risky}   Input hash: {input}\n")
             .Append("# Help: sh THIS_FILE --help    Preview: --dry-run    Integrity: --verify\n")
             .Append("# Do not edit anything below the BODY marker, or --verify will report a change.\n")
@@ -112,6 +161,7 @@ public static class ScriptBuilder
             .Append("  SX_REEXEC=1; export SX_REEXEC; exec /usr/xpg4/bin/sh \"$0\" \"$@\"\n")
             .Append("fi\n")
             .Append($"SX_SHA256='{sha}'\n")
+            .Append($"SX_CKSUM='{cksum}'\n")
             .Append(BodyMarker).Append('\n');
 
         var content = header + body;
@@ -129,6 +179,32 @@ public static class ScriptBuilder
     }
 
     static string Hex(byte[] b) => Convert.ToHexString(b).ToLowerInvariant();
+
+    // POSIX cksum CRC-32: polynomial 0x04C11DB7, initial zero,
+    // length bytes appended least-significant first, then one's complement.
+    // The result is CRC + byte count, matching `cksum FILE` on AIX/POSIX.
+    static string PosixCksum(byte[] data)
+    {
+        static uint Update(uint crc, byte value)
+        {
+            crc ^= (uint)value << 24;
+            for (int bit = 0; bit < 8; bit++)
+                crc = (crc & 0x80000000u) != 0 ? (crc << 1) ^ 0x04C11DB7u : crc << 1;
+            return crc;
+        }
+
+        uint crc = 0u;
+        foreach (byte value in data) crc = Update(crc, value);
+        ulong length = (ulong)data.Length;
+        while (length != 0)
+        {
+            crc = Update(crc, (byte)(length & 0xFF));
+            length >>= 8;
+        }
+        crc = ~crc;
+        return crc.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " +
+               data.Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     static string Sev(string s) => s.ToLowerInvariant() switch { "low" => "low", "high" => "high", _ => "medium" };
 

@@ -30,6 +30,14 @@ public sealed class RulesViewModel : ViewModelBase
     public RelayCommand SelectSafeCommand { get; }
     public RelayCommand SelectShownCommand { get; }
     public RelayCommand SelectNoneCommand { get; }
+    public RelayCommand SelectAllCommand { get; }
+    public RelayCommand SelectWithFixCommand { get; }
+    public RelayCommand SelectInvertCommand { get; }
+    public RelayCommand SelectLevel1Command { get; }
+    public RelayCommand SelectLevel2Command { get; }
+    public RelayCommand SelectAutomatedCommand { get; }
+    public RelayCommand SelectChapterCommand { get; }
+    public RelayCommand UntickShownCommand { get; }
     public RelayCommand AddRuleCommand { get; }
     public RelayCommand DeleteRuleCommand { get; }
     public RelayCommand LoadSamplesCommand { get; }
@@ -49,6 +57,14 @@ public sealed class RulesViewModel : ViewModelBase
         SelectSafeCommand = new RelayCommand(() => Bulk(r => r.Selected = r.Status == RuleStatus.Ready && r.InProfile), () => Rules.Count > 0);
         SelectShownCommand = new RelayCommand(() => Bulk(r => { if (VisibleRules.Contains(r) && r.Status != RuleStatus.Risky) r.Selected = true; }), () => Rules.Count > 0);
         SelectNoneCommand = new RelayCommand(() => Bulk(r => r.Selected = false), () => Rules.Count > 0);
+        SelectAllCommand = new RelayCommand(SelectAll, () => Rules.Count > 0);
+        SelectWithFixCommand = new RelayCommand(() => Tick("Rules with a fix", r => true), () => Rules.Count > 0);
+        SelectInvertCommand = new RelayCommand(() => Bulk(r => r.Selected = !r.Selected && (r.Status != RuleStatus.Risky) && HasFix(r)), () => Rules.Count > 0);
+        SelectLevel1Command = new RelayCommand(() => Tick("Level 1", r => r.Level.Contains("Level 1", StringComparison.OrdinalIgnoreCase)), () => Rules.Any(r => r.Level.Length > 0));
+        SelectLevel2Command = new RelayCommand(() => Tick("Level 2", r => r.Level.Contains("Level 2", StringComparison.OrdinalIgnoreCase)), () => Rules.Any(r => r.Level.Length > 0));
+        SelectAutomatedCommand = new RelayCommand(() => Tick("Automated", r => r.Assessment.Equals("Automated", StringComparison.OrdinalIgnoreCase)), () => Rules.Any(r => r.Assessment.Length > 0));
+        SelectChapterCommand = new RelayCommand(SelectChapter, () => Rules.Any(r => r.Chapter.Length > 0));
+        UntickShownCommand = new RelayCommand(() => Bulk(r => { if (VisibleRules.Contains(r)) r.Selected = false; }), () => Rules.Count > 0);
         AddRuleCommand = new RelayCommand(AddRule);
         DeleteRuleCommand = new RelayCommand(DeleteRule, () => SelectedRule != null);
         LoadSamplesCommand = new RelayCommand(LoadSamples);
@@ -196,6 +212,36 @@ public sealed class RulesViewModel : ViewModelBase
         Rebuild();
     }
 
+    static bool HasFix(RuleItem r) => !string.IsNullOrWhiteSpace(r.Remediation);
+
+    /// <summary>Ticks the rules that match, when they have a fix and are not risky. Says what it left out.</summary>
+    void Tick(string what, Func<RuleItem, bool> match, bool includeRisky = false)
+    {
+        var matched = Rules.Where(match).ToList();
+        var noFix = matched.Count(r => !HasFix(r));
+        var risky = includeRisky ? 0 : matched.Count(r => HasFix(r) && r.Status == RuleStatus.Risky);
+        var take = matched.Where(r => HasFix(r) && (includeRisky || r.Status != RuleStatus.Risky)).ToHashSet();
+        Bulk(r => { if (take.Contains(r)) r.Selected = true; });
+        Status($"{what}: {take.Count} of {matched.Count} rules ticked." + (noFix > 0 ? $" {noFix} have no fix command." : "") + (risky > 0 ? $" {risky} risky ones stay unticked." : ""));
+    }
+
+    /// <summary>Every rule that has a fix, even the ones that need review or are risky, after one question.</summary>
+    void SelectAll()
+    {
+        var odd = Rules.Count(r => HasFix(r) && r.Status != RuleStatus.Ready);
+        if (odd > 0 && !S.Dialogs.Confirm($"{odd} rule(s) need review or are risky (placeholders, reboots, firewall or access changes).\n\nTick them too?\n\nYes = tick every rule that has a fix\nNo = stop, nothing changes\n\nTip: Tick all safe skips them.")) return;
+        Tick("All rules", r => true, true);
+    }
+
+    void SelectChapter()
+    {
+        var groups = Rules.Where(r => r.Chapter.Length > 0).GroupBy(r => r.Chapter).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase).ToList();
+        if (groups.Count == 0) return;
+        var pick = S.Dialogs.Pick("Tick a chapter", "Which chapter of the benchmark?",
+            groups.Select(g => new ChoiceOption(g.Key, $"{g.Count()} rules, {g.Count(HasFix)} with a fix")).ToList());
+        if (pick is { } p) Tick("Chapter " + groups[p.Index].Key, r => r.Chapter == groups[p.Index].Key);
+    }
+
     void Bulk(Action<RuleItem> change)
     {
         suspend = true;
@@ -233,6 +279,8 @@ public sealed class RulesViewModel : ViewModelBase
         SelectSafeCommand.RaiseCanExecuteChanged();
         SelectShownCommand.RaiseCanExecuteChanged();
         SelectNoneCommand.RaiseCanExecuteChanged();
+        foreach (var c in new[] { SelectAllCommand, SelectWithFixCommand, SelectInvertCommand, SelectLevel1Command, SelectLevel2Command, SelectAutomatedCommand, SelectChapterCommand, UntickShownCommand })
+            c.RaiseCanExecuteChanged();
         SaveRulesCommand.RaiseCanExecuteChanged();
         ClearCommand.RaiseCanExecuteChanged();
         Changed?.Invoke(this, EventArgs.Empty);
@@ -264,7 +312,7 @@ public sealed class RulesViewModel : ViewModelBase
     }
 
     // ---------- import ----------
-    public static string ImportFilter => "Rules and benchmarks|*.pdf;*.csv;*.json;*.xml;*.txt;*.sh|All files|*.*";
+    public static string ImportFilter => "Rules, benchmarks and scanner files|*.pdf;*.csv;*.tsv;*.json;*.xml;*.nessus;*.dat;*.txt;*.sh|All files|*.*";
 
     public event Action? Opened;
 
@@ -292,21 +340,14 @@ public sealed class RulesViewModel : ViewModelBase
                     throw new FormatException("That file is larger than 100 MB. Split it, or use a SCAP .xml file, which is read as a stream.");
                 if (ext == ".pdf") BusyText = $"Reading the PDF {Path.GetFileName(path)} (a big benchmark takes a few seconds)...";
 
-                var report = await Task.Run(() =>
-                {
-                    if (ext == ".pdf")
-                    {
-                        using var st = S.Files.OpenRead(path);
-                        return CisPdfImporter.Load(st, path, ct);
-                    }
-                    if (ext == ".xml")
-                    {
-                        using var st = S.Files.OpenRead(path);
-                        return XccdfImporter.Load(st, path, ct);
-                    }
-                    var text = S.Files.ReadAllText(path);
-                    return ext == ".json" ? RuleImporter.FromJson(text, path) : RuleImporter.FromCsv(text, path);
-                }, ct);
+                // 1. look at the file, 2. ask when it is not a CIS or ScriptIX file, 3. read it the way the user chose
+                var (kind, pdf, text) = await Task.Run(() => Sniff(path, ext, ct), ct);
+                IsBusy = false;
+                var chosen = AskHowToRead(kind, Path.GetFileName(path));
+                if (chosen == null) { Status("Nothing was opened."); return; }
+                IsBusy = true;
+                BusyText = $"Reading {Path.GetFileName(path)}...";
+                var report = await Task.Run(() => ReadAs(chosen.Value, path, pdf, text, ct), ct);
                 ct.ThrowIfCancellationRequested();
 
                 bool replace = true;
@@ -332,6 +373,85 @@ public sealed class RulesViewModel : ViewModelBase
         {
             IsBusy = false;
             BusyText = "";
+        }
+    }
+
+    /// <summary>Looks at the file. A PDF is read once here; the lines are used again for the import.</summary>
+    (SourceKind Kind, List<PdfLine>? Pdf, string Text) Sniff(string path, string ext, CancellationToken ct)
+    {
+        if (ext == ".pdf")
+        {
+            using var st = S.Files.OpenRead(path);
+            var lines = CisPdfImporter.ReadText(st, ct);
+            return (FormatDetector.DetectPdf(lines), lines, "");
+        }
+        if (ext == ".nessus") return (SourceKind.Nessus, null, "");
+        if (ext == ".xml")
+        {
+            string head;
+            using (var st = S.Files.OpenRead(path))
+            {
+                var buf = new byte[65536];
+                int n = st.Read(buf, 0, buf.Length);
+                head = System.Text.Encoding.UTF8.GetString(buf, 0, n);
+            }
+            var k = FormatDetector.DetectText(ext, head);
+            // other XML (ARF, OVAL variants...) goes to the SCAP reader, as before
+            return (k == SourceKind.Unknown ? SourceKind.Scap : k, null, "");
+        }
+        var text = S.Files.ReadAllText(path);
+        return (FormatDetector.DetectText(ext, text.Length > 65536 ? text[..65536] : text), null, text);
+    }
+
+    /// <summary>CIS and ScriptIX's own files open straight away. Anything else is explained and the user picks how to read it. null = do not open.</summary>
+    SourceKind? AskHowToRead(SourceKind kind, string name)
+    {
+        switch (kind)
+        {
+            case SourceKind.CisPdf: case SourceKind.Scap: case SourceKind.ScriptixJson: case SourceKind.ScriptixCsv:
+                return kind;
+            case SourceKind.OtherPdf:
+            {
+                var p = S.Dialogs.Pick("This is not a CIS Benchmark",
+                    $"{name} does not have the CIS layout. It looks like {FormatDetector.Describe(kind)}.\n\nHow should ScriptIX read it?",
+                    new[]
+                    {
+                        new ChoiceOption("As a hardening guide", "Every requirement becomes a rule to review. Nothing is ticked and no fix is invented."),
+                        new ChoiceOption("As a CIS Benchmark anyway", "Try the CIS reader. It stops with a message if it finds no CIS recommendations."),
+                    });
+                return p is null ? null : p.Value.Index == 0 ? SourceKind.OtherPdf : SourceKind.CisPdf;
+            }
+            case SourceKind.ScannerCsv:
+            {
+                var p = S.Dialogs.Pick("This is not a ScriptIX rule table",
+                    $"{name} looks like {FormatDetector.Describe(kind)}.\n\nHow should ScriptIX read it?",
+                    new[]
+                    {
+                        new ChoiceOption("As scanner findings", "Every failed finding becomes a rule to review. Rows that passed are skipped; no fix is invented."),
+                        new ChoiceOption("As a ScriptIX rule table", "Use it only if its columns are ScriptIX's own (id, title, check, fix...)."),
+                    });
+                return p is null ? null : p.Value.Index == 0 ? SourceKind.ScannerCsv : SourceKind.ScriptixCsv;
+            }
+            case SourceKind.Nessus: case SourceKind.Lynis:
+                return S.Dialogs.Confirm($"{name} is {FormatDetector.Describe(kind)}, not a CIS Benchmark.\n\nRead its findings as rules to review? Nothing is ticked and no fix command is invented.") ? kind : null;
+            default:
+                S.Dialogs.Message($"ScriptIX does not recognise {name}. It reads CIS Benchmark PDFs, SCAP .xml, ScriptIX rule files (.csv, .json), Nessus (.nessus), Lynis (report.dat), scanner tables (.csv) and other hardening guides (.pdf).");
+                return null;
+        }
+    }
+
+    ImportReport ReadAs(SourceKind kind, string path, List<PdfLine>? pdf, string text, CancellationToken ct)
+    {
+        switch (kind)
+        {
+            case SourceKind.CisPdf: return CisPdfImporter.Parse(pdf!, path, ct);
+            case SourceKind.OtherPdf: return ScannerImporters.FromOtherPdf(pdf!, path, ct);
+            case SourceKind.Scap: { using var st = S.Files.OpenRead(path); return XccdfImporter.Load(st, path, ct); }
+            case SourceKind.Nessus: { using var st = S.Files.OpenRead(path); return ScannerImporters.FromNessus(st, path, ct); }
+            case SourceKind.Lynis: return ScannerImporters.FromLynis(text, path);
+            case SourceKind.ScannerCsv: return ScannerImporters.FromScannerCsv(text, path);
+            case SourceKind.ScriptixJson: return RuleImporter.FromJson(text, path);
+            default: return RuleImporter.FromCsv(text, path);
         }
     }
 

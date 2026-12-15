@@ -11,6 +11,7 @@
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
                   Visibility="{Binding HasScript, Converter={StaticResource BoolToVis}}">
         <Button Content="Copy ready to paste" Command="{Binding CopyPasteBlockCommand}" ToolTip="Copies one block for your SSH session: writes the script on the server, checks its SHA-256 and previews it with --dry-run. No scp needed."/>
+        <Button Content="Without SSH…" Command="{Binding HandoffCommand}" ToolTip="For servers this PC cannot reach (air-gapped): a folder to carry on a USB stick or share, with run.sh, instructions and parts to paste into a console. Or let the server download it from this PC."/>
         <Button Content="Run over SSH…" Command="{Binding SshCommand}" ToolTip="Runs the selected script on your servers with Windows' own ssh, in a console window"/>
         <Button Content="✉ Email…" Command="{Binding EmailCommand}" ToolTip="Opens a ready e-mail with the script(s) attached in your own mail app. You choose the subject and text, or let ScriptIX fill them in."/>
         <Button Content="Packages…" Command="{Binding SavePackagesCommand}" ToolTip="Saves .deb, .rpm and AIX files with the scriptix command and these scripts"/>
@@ -99,12 +100,56 @@
                         ToolTip="The rest are SKIPPED. Same as running with --stop-on-fail."/>
               <CheckBox Margin="0,8,0,0" IsChecked="{Binding Redact}" Content="Hide secrets in logs"
                         ToolTip="Values after password=, token=, secret= are written as *****"/>
+              <CheckBox Margin="0,8,0,0" IsChecked="{Binding AixStrict}" Content="AIX Strict compatibility mode"
+                        ToolTip="Build an AIX-only script. Requires AIX and a Korn shell at runtime; rejects Bash and known non-portable shell/utility constructs. Still run the AIX preflight and review every command on a test LPAR."/>
+              <TextBlock Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="22,3,0,0"
+                         Text="AIX-only execution · POSIX syntax / standard AIX Korn shell · known GNU-only constructs blocked"/>
+              <CheckBox Margin="0,10,0,0" IsChecked="{Binding MaxCompatibility}" Content="MAX Compatibility Mode"
+                        ToolTip="Build a conservative POSIX sh script for the selected OS family, block known non-portable constructs and known package-manager mismatches, and check the target family at runtime. This cannot guarantee arbitrary third-party commands exist."/>
+              <ComboBox Margin="22,5,0,0" ItemsSource="{Binding MaxCompatibilityProfiles}" SelectedItem="{Binding MaxCompatibilityProfile}"
+                        IsEnabled="{Binding MaxCompatibility}" AutomationProperties.Name="MAX Compatibility target profile"/>
+              <TextBlock Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="22,4,0,0"
+                         Text="Profiles: AIX, Ubuntu, Debian, RHEL, CentOS, Rocky, AlmaLinux, Oracle Linux, Amazon Linux, Fedora, Alpine, SLES, openSUSE, Solaris, Illumos and BSDs. Uses conservative POSIX sh patterns; verify target commands and local policy."/>
               <TextBlock Style="{StaticResource Label}" Text="TIME LIMIT PER COMMAND"/>
               <ComboBox ItemsSource="{Binding TimeoutChoices}" SelectedItem="{Binding TimeoutSeconds}" AutomationProperties.Name="Time limit per command">
                 <ComboBox.ItemTemplate>
                   <DataTemplate><TextBlock Text="{Binding Converter={StaticResource TimeoutText}}"/></DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource CardBorder}" Margin="0,14,0,0">
+            <StackPanel>
+              <TextBlock Style="{StaticResource H2}" Text="Production safety"/>
+              <TextBlock Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0"
+                         Text="Every modifying run, undo and restore takes a pre-change configuration snapshot, even when the standalone Backup &amp; Recovery workspace is not used. Read-only checks and dry runs do not take snapshots."/>
+              <Border Background="{StaticResource AccentSoft}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,10,0,4">
+                <StackPanel>
+                  <TextBlock FontWeight="SemiBold" Text="MANDATORY PRE-CHANGE CONFIGURATION SNAPSHOT — ALWAYS ON"/>
+                  <TextBlock Margin="0,5,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                             Text="Captures regular files under /etc, platform cron configuration, and your extra paths. If capture or verification fails, ScriptIX stops before changing anything. Disabling requires --no-snapshot and two exact uppercase YES entries on the target; -y cannot bypass this."/>
+                </StackPanel>
+              </Border>
+              <CheckBox Margin="0,12,0,0" IsChecked="{Binding ProdMode}" Content="Production mode"
+                        ToolTip="Stops at the first failed command and requires the target host name before applying. Snapshot and failure rollback are already enabled by default."/>
+              <TextBlock Style="{StaticResource Label}" Text="AUTOMATIC ROLLBACK"/>
+              <ComboBox ItemsSource="{Binding RollbackChoices}" SelectedValuePath="Code" DisplayMemberPath="Text"
+                        SelectedValue="{Binding RollbackMode}" AutomationProperties.Name="Automatic rollback"
+                        ToolTip="Default: restore the pre-change configuration and ScriptIX-tracked helper changes after a command or health-check failure. Off requires two exact YES entries here and two more on the target. The configuration snapshot remains enabled."/>
+              <TextBlock Style="{StaticResource Label}" Text="KEEP-OR-REVERT WINDOW"/>
+              <ComboBox ItemsSource="{Binding ConfirmChoices}" SelectedItem="{Binding ConfirmSeconds}" AutomationProperties.Name="Keep or revert window"
+                        ToolTip="After the changes the script waits this long. If nobody confirms from a second login (--keep), or the connection drops, captured configuration and recorded helper changes are rolled back. 0 means no window.">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate><TextBlock Text="{Binding StringFormat={}{0} s}"/></DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Style="{StaticResource Label}" Text="YOUR OWN HEALTH CHECK (OPTIONAL)"/>
+              <TextBox Text="{Binding HealthCommand, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Health check command"
+                       ToolTip="One shell command. Exit code 0 means healthy. Example: systemctl is-active myapp"/>
+              <TextBlock Style="{StaticResource Label}" Text="EXTRA PATHS TO BACK UP (COMMA SEPARATED)"/>
+              <TextBox Text="{Binding SnapshotPaths, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Extra backup paths"
+                       ToolTip="Absolute paths, for example /opt/app/conf,/etc/myapp.conf"/>
             </StackPanel>
           </Border>
 
@@ -187,7 +232,7 @@
             </DockPanel>
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="70"/><ColumnDefinition Width="*"/><ColumnDefinition Width="60"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
-              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <TextBlock Text="Servers" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
               <TextBox Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding SshHosts, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
                        ToolTip="One or more names or IP addresses, separated by spaces or commas" AutomationProperties.Name="SSH servers"/>
@@ -199,7 +244,17 @@
               <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding SshKey, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SSH key file"
                        ToolTip="Optional. Leave empty to use a password or your usual keys."/>
               <Button Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="2" Content="Browse…" Command="{Binding SshKeyCommand}" Margin="8,0,0,0" AutomationProperties.Name="Browse for a key file"/>
+              <TextBlock Grid.Row="3" Text="Jump host" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+              <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding SshJump, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" AutomationProperties.Name="Jump host"
+                       ToolTip="Optional. Go through a bastion first, like ops@bastion or ops@bastion:2222. Several hops: separate with commas."/>
+              <TextBlock Grid.Row="4" Text="Options" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+              <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding SshOptions, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" AutomationProperties.Name="SSH options"
+                       ToolTip="Optional, for old servers: HostKeyAlgorithms=+ssh-rsa KexAlgorithms=+diffie-hellman-group14-sha1"/>
+              <TextBlock Grid.Row="5" Text="Run args" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+              <TextBox Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding SshScriptArguments, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" AutomationProperties.Name="Script runtime arguments"
+                       ToolTip="Safe allowlist only: --dry-run, --stop-on-fail, --verbose (live progress, on by default), --quiet, --ticket CHG0012345, --no-syslog, --preflight, --debug, --window 22:00-04:00, --ship USER@HOST:/reports, --only ID1,ID2, --skip ID1,ID2, --timeout 60, --rollback fail|health|off, --no-snapshot, -y. Snapshot/rollback opt-outs require exact YES twice on the target; -y cannot bypass. Arbitrary shell text is rejected."/>
             </Grid>
+            <CheckBox Margin="70,8,0,0" IsChecked="{Binding SshPutty}" Content="Use PuTTY (plink, pscp) instead of OpenSSH" ToolTip="For PCs that have PuTTY and no OpenSSH. No jump host or options in this mode."/>
             <CheckBox Margin="70,8,0,0" IsChecked="{Binding SshSudo}" Content="Use sudo" ToolTip="For a user that is not root"/>
             <StackPanel Orientation="Horizontal" Margin="70,10,0,0">
               <Button Style="{StaticResource Primary}" Content="Run" Command="{Binding SshRunCommand}" ToolTip="Type the password in the console window. ScriptIX never sees it." AutomationProperties.Name="Run over SSH now"/>
