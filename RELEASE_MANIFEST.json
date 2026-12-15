@@ -12,7 +12,7 @@
     "tests-aix/preflight.ksh": "2.9.6",
     "docs/CHANGE_REPORT.md": "2.9.6"
   },
-  "generated_utc": "2026-12-15T15:37:22Z",
+  "generated_utc": "2026-12-15T15:37:52Z",
   "build": {
     "dotnet_build": "built 2026-12-15, 0 warnings, 0 errors",
     "wpf_app": "run 2026-12-15 (UI Automation)",
@@ -61,8 +61,8 @@
     },
     {
       "path": "docs/CHANGE_REPORT.md",
-      "size": 43573,
-      "sha256": "1383ace3e069c37eec3ef18677accbecd1c2f9aafc670a8077c1af3f22667fc7"
+      "size": 43495,
+      "sha256": "0177a7e226676ce43632e777868530e701777c1db62ecb2cd3aea6cc9d8f5b9b"
     },
     {
       "path": "docs/FEATURES.md",
