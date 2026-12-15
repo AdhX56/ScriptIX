@@ -19,6 +19,9 @@ All notable changes to ScriptIX. Versions follow `MAJOR.MINOR.PATCH`. Full engin
 - `scriptix-cli sign` ignored unknown options instead of rejecting them.
 - Servers page: columns were squeezed until headers, tick boxes and the client drop-down were cut off; the table now keeps its column widths and scrolls sideways.
 - Linux and AIX packages under `packages/` rebuilt from 2.9.6 (they still held 2.6.1).
+- CIS PDF import (experimental): benchmarks that print commands without a `#` or `$` prompt (the CIS AIX benchmarks) now get their audit commands and expected output. The CIS IBM AIX 7.1 Benchmark v2.0.0 went from 4 to 158 of 207 recommendations with a check. One-line expected output tolerates the spacing AIX commands produce; "should yield no output" ignores error messages such as "file does not exist".
+- CIS PDF import: a command in an Audit section that would change the system (for example `chuser account_locked=true`, printed after an English comment line) is no longer used as a check; the importer lists it as a problem and leaves it to a person.
+- CIS PDF import: a recommendation with a fix but no usable check is marked *Needs review* instead of *Ready*, so it is never ticked automatically.
 
 ### Changed
 - Licensed under the Apache License, Version 2.0 (the previous LICENSE file was incomplete).

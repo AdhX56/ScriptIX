@@ -12,7 +12,7 @@
     "tests-aix/preflight.ksh": "2.9.6",
     "docs/CHANGE_REPORT.md": "2.9.6"
   },
-  "generated_utc": "2026-12-15T15:37:52Z",
+  "generated_utc": "2026-12-15T15:48:04Z",
   "build": {
     "dotnet_build": "built 2026-12-15, 0 warnings, 0 errors",
     "wpf_app": "run 2026-12-15 (UI Automation)",
@@ -46,8 +46,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "size": 11681,
-      "sha256": "cda6032918a0d0aa7b9f1b9efde0693d627a7acb2de5c4f9648c4fb192f2785c"
+      "size": 12488,
+      "sha256": "2180393119445bad642afaddc671d3835695c0d24ecb9f6deb1136199a08353f"
     },
     {
       "path": "clean.bat",
@@ -61,8 +61,8 @@
     },
     {
       "path": "docs/CHANGE_REPORT.md",
-      "size": 43495,
-      "sha256": "0177a7e226676ce43632e777868530e701777c1db62ecb2cd3aea6cc9d8f5b9b"
+      "size": 45333,
+      "sha256": "5767af1ac082b9b8f42c200fc72d70243b15c3c0580a3e54fb58671ed49b201e"
     },
     {
       "path": "docs/FEATURES.md",
@@ -71,13 +71,13 @@
     },
     {
       "path": "docs/guide.html",
-      "size": 1523895,
-      "sha256": "4651076df6cdf9a6af292d0e02bd5c6b5183d68b1b78bc18c8bc81ec7410b354"
+      "size": 1630031,
+      "sha256": "ad050645fb635a9c21f3ac0ae38d39ff8f9644cdc26628a9107817ecfec0684c"
     },
     {
       "path": "docs/GUIDE.md",
-      "size": 34889,
-      "sha256": "43d659d8adff286a2464a543549fee7c7e9606803d69719b45944cede01e5caf"
+      "size": 34966,
+      "sha256": "b7d887cd00b264185153e5d6b928bc6919ba7261f4092f2bc059edf7ba91ad2f"
     },
     {
       "path": "docs/HANDOFF.md",
@@ -88,6 +88,11 @@
       "path": "docs/images/backup.png",
       "size": 102045,
       "sha256": "f05355602c05a28b5682a21777c6035d58e6b136e46dae8e9e62ff94bb744b1f"
+    },
+    {
+      "path": "docs/images/cis-import-summary.png",
+      "size": 20726,
+      "sha256": "b7e6a09161223a85703b1bd90e2dc005684f972a16a701e0f8d3dda4532fcee0"
     },
     {
       "path": "docs/images/email.png",
@@ -128,6 +133,11 @@
       "path": "docs/images/results.png",
       "size": 66169,
       "sha256": "56025a28bb5643dd2ac9463887fec092b38107d3b3564b36fcd5978b0495e2c0"
+    },
+    {
+      "path": "docs/images/rules-cis-pdf.png",
+      "size": 79468,
+      "sha256": "6f027c2f37b486be34401199c25e1e5199d85d97754dd1357e8ff5e095f276e8"
     },
     {
       "path": "docs/images/rules-empty.png",
@@ -206,8 +216,8 @@
     },
     {
       "path": "docs/SCREENSHOTS.md",
-      "size": 4762,
-      "sha256": "b419d78e8c60a66a89414fe044a1b00584c7c89bf21c27b85be62d6a441e990c"
+      "size": 5470,
+      "sha256": "46eb5d68d01c781f74e480319e59449efe7254493fa0a2728630c88bdd6ec540"
     },
     {
       "path": "installer/portable.txt",
@@ -506,8 +516,8 @@
     },
     {
       "path": "src/ScriptIX.Core/Importers/CisPdfImporter.cs",
-      "size": 26000,
-      "sha256": "eb55828ca8db930fe94745e03c6e77c2627c00d49dcf71209015816c007133c6"
+      "size": 32585,
+      "sha256": "6ebb0e4d8839196a1a23d84c86727562acc532d997ed651ab348261910dd01b4"
     },
     {
       "path": "src/ScriptIX.Core/Importers/OtherImporters.cs",

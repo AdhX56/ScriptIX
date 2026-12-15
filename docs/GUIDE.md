@@ -101,6 +101,8 @@ Pick one. You can also start with the examples in the app and do this later.
 | **CIS PDF** | Your CIS download | The app reads the commands from the PDF. Many rules need a look by you. The usual choice for AIX. |
 | **Your own list** | A text file, one command per line | Section 13. |
 
+![A CIS AIX benchmark PDF opened on page 1 Rules](images/rules-cis-pdf.png)
+
 To bring a SCAP file from a server to your PC, in PowerShell:
 
 ```powershell

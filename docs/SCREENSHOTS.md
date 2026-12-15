@@ -31,6 +31,14 @@ A short introduction explains the four steps. It can be replayed from **Help > R
 
 ![Choosing a SCAP profile](images/rules-scap.png)
 
+**A CIS benchmark PDF.** The CIS IBM AIX 7.1 Benchmark v2.0.0 opened directly. ScriptIX reads the audit command and the expected output of each recommendation; anything it cannot read with confidence is marked *Needs review*, and nothing is guessed. The PDF itself is not part of this project: download it from CIS.
+
+![The Rules page with the CIS AIX 7.1 benchmark imported](images/rules-cis-pdf.png)
+
+After the import, a summary says how many recommendations got a check, which ones CIS marks Manual, and which rows could not be used and why. Here two Audit sections held commands that would change the server, so they were not used as checks.
+
+![The CIS PDF import summary](images/cis-import-summary.png)
+
 **Your own commands.** Instead of a benchmark, type or import one command per line. Markers such as `## expect:` and `## os: aix` set the expected result and the target platform. Commands that look like they change the server are listed for review.
 
 ![My own commands](images/own-commands.png)
