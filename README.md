@@ -135,7 +135,7 @@ Download from the [latest release](https://github.com/AdhX56/ScriptIX/releases/l
 Both Windows editions are self-contained; the .NET runtime is not required. Verify a download against `SHA256SUMS.txt` in the release:
 
 ```powershell
-Get-FileHash .\ScriptIX-2.9.7-setup-win-x64.exe -Algorithm SHA256
+Get-FileHash .\ScriptIX-2.9.8-setup-win-x64.exe -Algorithm SHA256
 ```
 
 > **Note:** The Windows binaries are not code-signed. On first start, Windows SmartScreen may show *Windows protected your PC*. Select **More info**, then **Run anyway**, after you have verified the checksum.

@@ -2,6 +2,14 @@
 
 All notable changes to ScriptIX. Versions follow `MAJOR.MINOR.PATCH`. Full engineering notes, including the reason for each change and how it was verified, are in [docs/CHANGE_REPORT.md](docs/CHANGE_REPORT.md).
 
+## 2.9.8 — described as what it is, 2026-12-15
+
+### Changed
+- The app, its installer, every generated script and the Linux and AIX packages now describe ScriptIX as a shell script maker and server automation tool for AIX, Linux and UNIX, not only a hardening tool: the window title, the sidebar, the welcome tour, the script's `--help`, the `.deb`/`.rpm` summary and description, the AIX fileset description, the Windows file description and the installer's comments.
+- README: an overview of what ScriptIX is used for (AIX scripting, running scripts on many servers, applying CIS benchmarks, patch and vulnerability checks, compliance scanning, configuration backup) and every capability, grouped by task.
+
+No behaviour changed. Scripts made with 2.9.7 and 2.9.8 differ only in the first lines of `--help`.
+
 ## 2.9.7 — reading any CIS document or scan report, 2026-12-15
 
 ### Added

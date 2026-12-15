@@ -7,9 +7,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ScriptIX.App</RootNamespace>
     <AssemblyName>ScriptIX</AssemblyName>
-    <Version>2.9.7</Version>
+    <Version>2.9.8</Version>
     <Product>ScriptIX</Product>
-    <Description>Hardening scripts for Linux and AIX</Description>
+    <Description>Shell script maker and server automation for AIX, Linux and UNIX</Description>
     <Deterministic>true</Deterministic>
     <PathMap>$(MSBuildProjectDirectory)=/ScriptIX</PathMap>
     <ApplicationManifest>app.manifest</ApplicationManifest>

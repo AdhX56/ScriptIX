@@ -21,11 +21,12 @@ public sealed class Packages
 {
     public const string Name = "scriptix";
     public const string Fileset = "scriptix.rte";
-    const string Summary = "Check and harden this server with ScriptIX scripts";
-    const string Description = "The scriptix command scans this server with SCAP files (data streams, XCCDF, OVAL) or with the check\n" +
-                               "scripts made in ScriptIX, keeps the results, shows what changed, makes reports and fixes, and can\n" +
-                               "scan on a schedule. It scans other servers over ssh, where nothing has to be installed. It needs\n" +
-                               "only sh and the system's own tools, and perl to read SCAP files.";
+    const string Summary = "Run, schedule and report ScriptIX scripts and checks on this server";
+    const string Description = "The scriptix command runs the scripts made in ScriptIX (your own commands, CIS and SCAP checks\n" +
+                               "and fixes) on this server: it lists, previews, applies and undoes them, keeps the results, shows\n" +
+                               "what changed and makes reports. It scans with SCAP files (data streams, XCCDF, OVAL), runs on a\n" +
+                               "schedule, and runs scripts on other servers over ssh, where nothing has to be installed. It\n" +
+                               "needs only sh and the system's own tools, and perl to read SCAP files.";
 
     readonly DateTime built;
     readonly List<PackageFile> files = new();
@@ -408,7 +409,7 @@ public sealed class Packages
             .Select(g => (Dir: g.Key.TrimEnd('/'), N: g.Sum(f => Math.Max(8, (f.Data.Length + 4095) / 4096 * 8)))).ToList();   // 4 KB pieces, in 512-byte blocks
         var sizes = string.Concat(blocks.Select(b => $"{b.Dir} {b.N}\n")) + "/usr/lib/objrepos 8\n";
         var inst = 8 + (list.Count * 400 + 4095) / 4096 * 8;
-        var lppName = $"4 R I {Name} {{\n{Fileset} {Vrmf} 01 N U en_US ScriptIX checks and hardening\n[\n*prereq bos.rte 4.1.0.0\n%\n{sizes}INSTWORK {inst} {inst}\n%\n%\n%\n]\n}}\n";
+        var lppName = $"4 R I {Name} {{\n{Fileset} {Vrmf} 01 N U en_US ScriptIX scripts and checks\n[\n*prereq bos.rte 4.1.0.0\n%\n{sizes}INSTWORK {inst} {inst}\n%\n%\n%\n]\n}}\n";
         var inventory = string.Concat(list.Select(f =>
             $"{f.Clean}:\n          owner = root\n          group = system\n          mode = {Convert.ToString(f.Mode, 8)}\n          type = {(f.IsDir ? "DIRECTORY" : "FILE")}\n" +
             $"          class = apply,inventory,{Fileset}\n" + (f.IsDir ? "" : "          size = VOLATILE\n          checksum = VOLATILE\n") + "\n"));

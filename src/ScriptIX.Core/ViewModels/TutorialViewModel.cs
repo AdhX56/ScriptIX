@@ -15,7 +15,7 @@ public sealed class TutorialViewModel : ObservableObject
 
     public IReadOnlyList<TutorialStep> Steps { get; } = new TutorialStep[]
     {
-        new(">_", "Welcome to ScriptIX", "Build one script that checks or hardens AIX, Linux and Unix servers. It runs on the server, not on this PC.", MainViewModel.TabRules),
+        new(">_", "Welcome to ScriptIX", "Build one script from your own commands, a CIS benchmark or SCAP content, and run it on one AIX, Linux or Unix server or on many. It runs on the server, not on this PC.", MainViewModel.TabRules),
         new("1", "Pick rules", "Drop a CIS PDF, SCAP .xml or CSV here. Choose a profile, then tick rules to fix, or press Check only to scan.", MainViewModel.TabRules),
         new("1", "Or type commands", "One command per line. Add  ## expect: text  to check the output.", MainViewModel.TabManual),
         new("2", "Get it on the server", "Copy ready to paste into your SSH session, Run over SSH, Save .sh, or Email it. Always --dry-run first.", MainViewModel.TabScript),

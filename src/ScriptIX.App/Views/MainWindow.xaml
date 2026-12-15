@@ -39,7 +39,7 @@
                 <TextBlock FontSize="21" FontWeight="Bold" Foreground="White">
                   <Run Text="Script"/><Run Text="IX" Foreground="#7DD3FC"/>
                 </TextBlock>
-                <TextBlock Text="Linux &amp; AIX hardening" Foreground="{StaticResource NavMuted}" FontSize="12.5"/>
+                <TextBlock Text="AIX, Linux &amp; UNIX scripts" Foreground="{StaticResource NavMuted}" FontSize="12.5"/>
               </StackPanel>
             </StackPanel>
 

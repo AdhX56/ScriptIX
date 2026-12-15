@@ -1,6 +1,17 @@
-# ScriptIX 2.9.7 test report
+# ScriptIX 2.9.8 test report
 
-## Import round, 2026-12-15 (latest)
+## Description round, 2026-12-15 (latest)
+
+| Area | What was done | Result |
+|---|---|---|
+| Build | `dotnet build ScriptIX.sln -c Release` | 0 warnings, 0 errors |
+| Import tests | `tests/ScriptIX.ImportTests` | 120 of 120 pass |
+| Shell suite | all 31 files under `dash` and `bash` (WSL Ubuntu) | 31 of 31 pass |
+| Packages | checksums, `dpkg-deb --info`, `rpm -qp` (Linux and AIX `.rpm`), `dash -n` of the AIX installer | Version 2.9.8 and the new summary and description in each |
+| Generated script | `scriptix-cli generate samples/sample_commands.txt` | `--help` text has the new first lines |
+| Installer | silent per-user install, `scriptix-cli version`, file properties, Apps entry, the app started, uninstall | Exit 0; title, sidebar, file description and installer comments show the new text; PATH entry removed on uninstall |
+
+## Import round, 2026-12-15
 
 | Area | What was done | Result |
 |---|---|---|

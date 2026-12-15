@@ -7,7 +7,7 @@
     <RootNamespace>ScriptIX.Cli</RootNamespace>
     <AssemblyName>scriptix-cli</AssemblyName>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>2.9.7</Version>
+    <Version>2.9.8</Version>
     <PathMap>$(MSBuildProjectDirectory)=/ScriptIX</PathMap>
     <ApplicationIcon>ScriptIX.ico</ApplicationIcon>
   </PropertyGroup>

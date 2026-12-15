@@ -1,4 +1,4 @@
-# ScriptIX 2.9.7: complete reference (A to Z)
+# ScriptIX 2.9.8: complete reference (A to Z)
 
 This is the one place that states exactly what ScriptIX does, what it does not do, and what was and was not verified.
 Everything here was checked against the source of this release. Where something is unverified, it says so.
@@ -29,7 +29,7 @@ The servers need nothing installed to run a generated script: `sh SCRIPT [option
 | **AIX** | **Not run on AIX.** Linux tests are not AIX evidence. Plan: `tests-aix/AIX_VALIDATION_PLAN.md`. |
 | C# (app and CLI) | Builds with 0 warnings, 0 errors (2026-12-15). App opened and driven through every tab; CLI commands tested. See `TEST_REPORT.md`. |
 | Collection over real ssh | Tested only against a fake `ssh` that runs the command locally. |
-| `packages/` (deb, rpm, AIX) | Rebuilt from 2.9.7 on 2026-12-15. The .deb was installed and used on Ubuntu 24.04; the rpms were checked, not installed; AIX files only syntax-checked. |
+| `packages/` (deb, rpm, AIX) | Rebuilt from 2.9.8 on 2026-12-15. The .deb was installed and used on Ubuntu 24.04; the rpms were checked, not installed; AIX files only syntax-checked. |
 | `docs/guide.html` | Regenerated 2026-12-15 (has section 18b). |
 
 Nothing here is claimed production-ready.
@@ -158,7 +158,7 @@ Root required for modifying runs; one run at a time (lock in `/var/run/scriptix.
 ## 12. Reports and SCAP
 Export from Results: PDF (needs Edge or Chrome), Word, Excel, CSV, HTML, text, Markdown, JSON, XCCDF, ARF. `scriptix-cli report`, `compare`, `matrix`, `cvss`, `oscap`, `fix --type bash|ansible|puppet|kubernetes|ignition|blueprint|kickstart|bootc`, `tailor`, `guide`, `info`, `check-content`, `profiles`, `validate`. Full list: `scriptix-cli` with no arguments. SCAP/OVAL evaluation here is as implemented in earlier versions; **no new SCAP/OVAL work or fixtures were added in 2.9.6.**
 
-## 13. What 2.9.7 does NOT do
+## 13. What 2.9.8 does NOT do
 SCAP/OVAL fixtures; remediation dependency/ordering work; new snapshot/restore features; Windows Credential Manager (profiles keep only a key path); a retry button in the app (it copies the command); live per-destination progress in the app; any AIX run; any .NET build. The earlier review's reported timeout hang could not be reproduced on Linux.
 
 ## 14. Migrating

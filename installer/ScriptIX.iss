@@ -1,9 +1,9 @@
 ; ScriptIX Windows installer (Inno Setup 6)
 ; Built by tools\build-release.ps1, which passes the version and the folder of the published files:
-;   ISCC.exe /DAppVersion=2.9.7 /DSourceDir=..\out\portable /DOutputDir=..\out installer\ScriptIX.iss
+;   ISCC.exe /DAppVersion=2.9.8 /DSourceDir=..\out\portable /DOutputDir=..\out installer\ScriptIX.iss
 
 #ifndef AppVersion
-  #define AppVersion "2.9.7"
+  #define AppVersion "2.9.8"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\out\portable"
@@ -18,7 +18,7 @@ AppName=ScriptIX
 AppVersion={#AppVersion}
 AppVerName=ScriptIX {#AppVersion}
 AppPublisher=ScriptIX
-AppComments=Hardening and compliance scripts for Linux, AIX and other Unix servers
+AppComments=Shell script maker and server automation for AIX, Linux and UNIX: your own scripts, CIS and SCAP checks and fixes, on one server or many
 DefaultDirName={autopf}\ScriptIX
 DefaultGroupName=ScriptIX
 DisableProgramGroupPage=yes

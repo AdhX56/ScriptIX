@@ -7,8 +7,8 @@ namespace ScriptIX;
 public static class AppInfo
 {
     public const string Name = "ScriptIX";
-    public const string Version = "2.9.7";
-    public const string Tagline = "Hardening scripts for Linux & AIX";
+    public const string Version = "2.9.8";
+    public const string Tagline = "Script maker and server automation for AIX, Linux & UNIX";
 }
 
 public enum CompareMode { Equals, Contains, NotContains, Regex, ExitCode, AtLeast, AtMost, Oval, Sce }

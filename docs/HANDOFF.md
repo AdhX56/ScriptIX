@@ -1,6 +1,6 @@
 # Developer handoff (read this first)
 
-ScriptIX 2.9.7. C# .NET 8 WPF app (`src/ScriptIX.App`), shared logic (`src/ScriptIX.Core`), command line (`src/ScriptIX.Cli`).
+ScriptIX 2.9.8. C# .NET 8 WPF app (`src/ScriptIX.App`), shared logic (`src/ScriptIX.Core`), command line (`src/ScriptIX.Cli`).
 The scripts it generates run on servers (AIX, Linux) as POSIX `sh`; their runtime is `src/ScriptIX.Core/Engine/runtime.sh`,
 the installed command is `src/ScriptIX.Core/Packaging/scriptix.sh`.
 
@@ -9,7 +9,7 @@ the installed command is `src/ScriptIX.Core/Packaging/scriptix.sh`.
    `TreatWarningsAsErrors` is on in Core.
 2. `cd tests-shell && for t in t*.py; do python3 $t || echo FAILED $t; done` (Linux or WSL; needs dash, bash, openssl, root for t30). Expect all green (645 checks). Run without a terminal (`setsid -w`), or t13 waits for a YES on /dev/tty.
 3. After changing `docs/GUIDE.md`, regenerate `docs/guide.html` on Windows: `powershell -File docs/make-guide.ps1`.
-4. After changing the shell side, rebuild packages: `scriptix-cli package --out packages` (`packages/` holds 2.9.7 builds from 2026-12-15).
+4. After changing the shell side, rebuild packages: `scriptix-cli package --out packages` (`packages/` holds 2.9.8 builds from 2026-12-15).
 5. `python3 tools/make_release_manifest.py` (checks that every place that carries the version agrees).
 
 ## Rules that must keep holding

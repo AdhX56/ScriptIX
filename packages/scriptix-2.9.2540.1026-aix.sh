@@ -1,12 +1,12 @@
 #!/bin/sh
-# ScriptIX 2.9.7-20261215.162210 package for AIX 4.1 or newer, fileset scriptix.rte 2.9.2540.982.
+# ScriptIX 2.9.8-20261215.170623 package for AIX 4.1 or newer, fileset scriptix.rte 2.9.2540.1026.
 # AIX's own backup command turns the files in here into a real .bff for installp, smit or NIM.
 #
-#   sh THIS_FILE              make scriptix.rte.2.9.2540.982.bff in this folder
+#   sh THIS_FILE              make scriptix.rte.2.9.2540.1026.bff in this folder
 #   sh THIS_FILE --install    make it and install it with installp
 #   sh THIS_FILE --uninstall  remove the fileset (the results in /var/lib/scriptix stay)
 #
-# Or install the .bff later: installp -acgXd scriptix.rte.2.9.2540.982.bff scriptix.rte
+# Or install the .bff later: installp -acgXd scriptix.rte.2.9.2540.1026.bff scriptix.rte
 
 PATH=/usr/bin:/usr/sbin:/usr/ccs/bin:/bin:/sbin; export PATH
 LC_ALL=C; LANG=C; export LC_ALL LANG
@@ -51,7 +51,7 @@ mkdir -p './usr/share/scriptix/lib' || fail "mkdir /usr/share/scriptix/lib"
 mkdir -p './usr/share/scriptix/scripts' || fail "mkdir /usr/share/scriptix/scripts"
 cat > './usr/bin/scriptix' <<'SCRIPTIX_END_OF_FILE' || fail "cannot write ./usr/bin/scriptix"
 #!/bin/sh
-# scriptix 2.9.7-20261215.162210 - runs the ScriptIX scripts installed on this server.
+# scriptix 2.9.8-20261215.170623 - runs the ScriptIX scripts installed on this server.
 # Strict POSIX sh: AIX 4.1+ Korn shell (ksh88), dash, bash, ksh93, mksh, busybox ash.
 
 # ---- safe environment --------------------------------------------------------
@@ -67,7 +67,7 @@ UMASK0=$(umask)
 umask 077
 ORIG=$(pwd 2>/dev/null) || ORIG=/
 
-VERSION='2.9.7-20261215.162210'
+VERSION='2.9.8-20261215.170623'
 LIB=/usr/share/scriptix/scripts
 SCAPLIB=/usr/share/scriptix/lib
 STATE=/var/lib/scriptix
@@ -3912,8 +3912,8 @@ die_usage() { err "Error: $1"; err "Run: sh $SX_SELF --help"; exit 2; }
 
 usage() {
   cat <<'EOF'
-ScriptIX script: checks and hardens AIX, Linux and other Unix servers,
-and logs everything. Plain POSIX sh: AIX 4.1+ ksh88, bash, dash, ksh93,
+ScriptIX script: runs its commands on AIX, Linux and other Unix servers,
+checks or changes them safely, and logs everything. Plain POSIX sh: AIX 4.1+ ksh88, bash, dash, ksh93,
 busybox ash, Solaris (re-runs under /usr/xpg4/bin/sh), HP-UX, BSD.
 
 Usage: sh SCRIPT [options]
@@ -6890,12 +6890,12 @@ SCRIPTIX_END_OF_FILE
 chmod 644 './usr/share/scriptix/lib/runtime.sh' || fail "chmod ./usr/share/scriptix/lib/runtime.sh"
 cat > './usr/share/scriptix/lib/scap.pl' <<'SCRIPTIX_END_OF_FILE' || fail "cannot write ./usr/share/scriptix/lib/scap.pl"
 #!/usr/bin/perl
-# scriptix 2.9.7-20261215.162210 - reads SCAP files (data streams, XCCDF, OVAL) for the scriptix command.
+# scriptix 2.9.8-20261215.170623 - reads SCAP files (data streams, XCCDF, OVAL) for the scriptix command.
 # Requires Perl 5.8 or newer; legacy AIX systems may need Perl installed separately. No non-core modules.
 # It makes the same scripts as the ScriptIX app. The checks themselves run in sh and awk.
 use strict;
 
-my $VERSION = '2.9.7';
+my $VERSION = '2.9.8';
 my $NS12 = 'http://checklists.nist.gov/xccdf/1.2';
 my $OVALSYS = 'http://oval.mitre.org/XMLSchema/oval-definitions-5';
 my $MAX = 400 * 1024 * 1024;
@@ -8436,7 +8436,7 @@ chmod 644 './usr/share/scriptix/lib/scap.pl' || fail "chmod ./usr/share/scriptix
 chmod 700 './usr/share/scriptix/scripts'
 cat > './usr/share/scriptix/scripts/scriptix_basic.sh' <<'SCRIPTIX_END_OF_FILE' || fail "cannot write ./usr/share/scriptix/scripts/scriptix_basic.sh"
 #!/bin/sh
-# ScriptIX 2.9.7 - check script for Linux and AIX (POSIX sh)
+# ScriptIX 2.9.8 - check script for Linux and AIX (POSIX sh)
 # Commands: 36   Flagged risky: 0   Input hash: 7f03434676a787c1
 # Help: sh THIS_FILE --help    Preview: --dry-run    Integrity: --verify
 # Do not edit anything below the BODY marker, or --verify will report a change.
@@ -8444,8 +8444,8 @@ cat > './usr/share/scriptix/scripts/scriptix_basic.sh' <<'SCRIPTIX_END_OF_FILE' 
 if [ -z "${SX_REEXEC:-}" ] && [ -x /usr/xpg4/bin/sh ] && [ "`uname -s`" = SunOS ]; then
   SX_REEXEC=1; export SX_REEXEC; exec /usr/xpg4/bin/sh "$0" "$@"
 fi
-SX_SHA256='c0c57bbdb7d420e009e43c935463a4d431687799e112743a986e9e907333d966'
-SX_CKSUM='4177613482 175775'
+SX_SHA256='901256ade0dfa5a22828a51a5b3e5780e767700d009d08caf697af8df6415209'
+SX_CKSUM='2522611897 175808'
 #__SCRIPTIX_BODY__
 # ============================================================================
 # ScriptIX runtime. POSIX sh: dash, bash, ksh93, AIX ksh88, busybox ash.
@@ -8482,7 +8482,7 @@ SX_SELF=$0   # $0 inside functions is not reliable on old ksh88
 
 # ---- settings baked in by the app ------------------------------------------
 SX_KIND='check'
-SX_VERSION='2.9.7'
+SX_VERSION='2.9.8'
 SX_TOTAL=36
 SX_RISKY=0
 SX_SCHEMA=3
@@ -8709,8 +8709,8 @@ die_usage() { err "Error: $1"; err "Run: sh $SX_SELF --help"; exit 2; }
 
 usage() {
   cat <<'EOF'
-ScriptIX script: checks and hardens AIX, Linux and other Unix servers,
-and logs everything. Plain POSIX sh: AIX 4.1+ ksh88, bash, dash, ksh93,
+ScriptIX script: runs its commands on AIX, Linux and other Unix servers,
+checks or changes them safely, and logs everything. Plain POSIX sh: AIX 4.1+ ksh88, bash, dash, ksh93,
 busybox ash, Solaris (re-runs under /usr/xpg4/bin/sh), HP-UX, BSD.
 
 Usage: sh SCRIPT [options]
@@ -11869,7 +11869,7 @@ SCRIPTIX_END_OF_FILE
 chmod 700 './usr/share/scriptix/scripts/scriptix_basic.sh' || fail "chmod ./usr/share/scriptix/scripts/scriptix_basic.sh"
 cat > 'lpp_name' <<'SCRIPTIX_END_OF_FILE' || fail "cannot write lpp_name"
 4 R I scriptix {
-scriptix.rte 2.9.2540.982 01 N U en_US ScriptIX checks and hardening
+scriptix.rte 2.9.2540.1026 01 N U en_US ScriptIX scripts and checks
 [
 *prereq bos.rte 4.1.0.0
 %
@@ -12016,22 +12016,22 @@ chmod 644 usr/lpp/scriptix/liblpp.a
 chown -R 0:0 . || fail "chown failed"
 
 # ---- the .bff: lpp_name must come first, then only our own files and folders -----
-BFF="$T/scriptix.rte.2.9.2540.982.bff"
+BFF="$T/scriptix.rte.2.9.2540.1026.bff"
 { printf './lpp_name\n./usr/lpp/scriptix/liblpp.a\n'
   cat "$T/list"; } | backup -iqf "$BFF" || fail "backup failed"
 [ -s "$BFF" ] || fail "backup made no file"
 restore -Tqf "$BFF" 2>/dev/null | grep 'usr/bin/scriptix$' >/dev/null || fail "the .bff cannot be read back"
 
 if [ "$MODE" = build ]; then
-  cp "$BFF" "$START/scriptix.rte.2.9.2540.982.bff" || fail "cannot write $START/scriptix.rte.2.9.2540.982.bff"
-  chmod 600 "$START/scriptix.rte.2.9.2540.982.bff"
-  printf 'Made %s\n' "$START/scriptix.rte.2.9.2540.982.bff"
-  printf 'Install it with: installp -acgXd %s scriptix.rte\n' "$START/scriptix.rte.2.9.2540.982.bff"
+  cp "$BFF" "$START/scriptix.rte.2.9.2540.1026.bff" || fail "cannot write $START/scriptix.rte.2.9.2540.1026.bff"
+  chmod 600 "$START/scriptix.rte.2.9.2540.1026.bff"
+  printf 'Made %s\n' "$START/scriptix.rte.2.9.2540.1026.bff"
+  printf 'Install it with: installp -acgXd %s scriptix.rte\n' "$START/scriptix.rte.2.9.2540.1026.bff"
   exit 0
 fi
 installp -acgXd "$BFF" scriptix.rte; r=$?
-if lslpp -Lqc scriptix.rte 2>/dev/null | grep '2.9.2540.982' >/dev/null && [ -x /usr/bin/scriptix ]; then
-  printf 'Installed scriptix.rte 2.9.2540.982\n'
+if lslpp -Lqc scriptix.rte 2>/dev/null | grep '2.9.2540.1026' >/dev/null && [ -x /usr/bin/scriptix ]; then
+  printf 'Installed scriptix.rte 2.9.2540.1026\n'
   exit 0
 fi
 [ "$r" = 0 ] && r=1

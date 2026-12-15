@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "product": "ScriptIX",
-  "version": "2.9.7",
+  "version": "2.9.8",
   "version_consistent": true,
   "versions_found": {
-    "src/ScriptIX.Core/Domain/Models.cs": "2.9.7",
-    "src/ScriptIX.Core/ScriptIX.Core.csproj": "2.9.7",
-    "src/ScriptIX.Cli/ScriptIX.Cli.csproj": "2.9.7",
-    "src/ScriptIX.App/ScriptIX.App.csproj": "2.9.7",
-    "src/ScriptIX.App/app.manifest": "2.9.7",
-    "tests-aix/preflight.ksh": "2.9.7",
-    "docs/CHANGE_REPORT.md": "2.9.7"
+    "src/ScriptIX.Core/Domain/Models.cs": "2.9.8",
+    "src/ScriptIX.Core/ScriptIX.Core.csproj": "2.9.8",
+    "src/ScriptIX.Cli/ScriptIX.Cli.csproj": "2.9.8",
+    "src/ScriptIX.App/ScriptIX.App.csproj": "2.9.8",
+    "src/ScriptIX.App/app.manifest": "2.9.8",
+    "tests-aix/preflight.ksh": "2.9.8",
+    "docs/CHANGE_REPORT.md": "2.9.8"
   },
-  "generated_utc": "2026-12-15T17:02:29Z",
+  "generated_utc": "2026-12-15T17:11:46Z",
   "build": {
     "dotnet_build": "built 2026-12-15, 0 warnings, 0 errors",
     "wpf_app": "run 2026-12-15 (UI Automation)",
@@ -22,10 +22,10 @@
     "note": "Statuses are from the last recorded test round; see TEST_REPORT.md."
   },
   "prebuilt_packages": [
-    "packages/scriptix-2.9.2540.982-aix.sh",
-    "packages/scriptix-2.9.7-20261215.162210.aix6.1.noarch.rpm",
-    "packages/scriptix-2.9.7-20261215.162210.noarch.rpm",
-    "packages/scriptix_2.9.7-20261215.162210_all.deb"
+    "packages/scriptix-2.9.2540.1026-aix.sh",
+    "packages/scriptix-2.9.8-20261215.170623.aix6.1.noarch.rpm",
+    "packages/scriptix-2.9.8-20261215.170623.noarch.rpm",
+    "packages/scriptix_2.9.8-20261215.170623_all.deb"
   ],
   "legacy_prebuilt_packages_not_rebuilt": [],
   "files": [
@@ -46,8 +46,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "size": 14867,
-      "sha256": "3c1651d9b48c20f613dc574a83f060212b72afd20da885bd36d13b69c3148738"
+      "size": 15678,
+      "sha256": "6d7ceb4d1fb73b54e3d490c1323a92b5b4621fcaa8f10d86fc9d94edbba77a83"
     },
     {
       "path": "clean.bat",
@@ -61,13 +61,13 @@
     },
     {
       "path": "docs/CHANGE_REPORT.md",
-      "size": 52807,
-      "sha256": "3c137f0139cb21a16028b75a711817fdb4552314613b809530e5f07299e333f9"
+      "size": 55229,
+      "sha256": "0ead212ac42a6d369538835d0940dc3f63908b945a4d4705ce70c3269ae8ec0f"
     },
     {
       "path": "docs/FEATURES.md",
       "size": 36890,
-      "sha256": "6187c16827ef814785cc0e49ffc23c26d2f11f93986370676b8c93af475da16d"
+      "sha256": "d3f3da01327cc1a3030752e05d8a213fb3cfda7148f896035b27b168342e7b41"
     },
     {
       "path": "docs/guide.html",
@@ -82,7 +82,7 @@
     {
       "path": "docs/HANDOFF.md",
       "size": 2559,
-      "sha256": "b20350228df605fc557bb945ae6658f57ba726a08b317bb423ad72b362653998"
+      "sha256": "9b9edb35672700eec85eb031f28c89aa8d4eb4e1de283c36b0c64b9bde7c77ac"
     },
     {
       "path": "docs/images/backup.png",
@@ -202,7 +202,7 @@
     {
       "path": "docs/INSTALL.md",
       "size": 6267,
-      "sha256": "1968cfe712bc31bc9b9b5c9262c1494ac5badad1101d41935eb80d92119e7ea7"
+      "sha256": "6d4114c5bfe8f6e9c6a932496c767b1a0c2e8cefc75d9aa90e1fc726b1c0c187"
     },
     {
       "path": "docs/make-guide.ps1",
@@ -212,7 +212,7 @@
     {
       "path": "docs/REFERENCE.md",
       "size": 17862,
-      "sha256": "29ed6e916c4d5c7ef7886b1ee3ef9e74b94ace8ae911bf3176fe5557c4c5f93d"
+      "sha256": "435693b87e4d237e7e5ca1337942396a59ad781d83275eb020ae754cafc01f27"
     },
     {
       "path": "docs/SCREENSHOTS.md",
@@ -226,8 +226,8 @@
     },
     {
       "path": "installer/ScriptIX.iss",
-      "size": 4208,
-      "sha256": "a4bfe93b48fd244695bef9650a0ef0a1edde7762b7e705b1911e6780d6185a15"
+      "size": 4274,
+      "sha256": "3aa2dfe15652d39995b21a911179274d47c4404ba6e92b3a0f5a7831c997cddd"
     },
     {
       "path": "LICENSE",
@@ -241,38 +241,38 @@
     },
     {
       "path": "packages/INSTALL.txt",
-      "size": 2267,
-      "sha256": "0c91965956898e4b853c15c667d6bb1d7b2cdab6736d1a08d104bc8c637f146c"
+      "size": 2269,
+      "sha256": "426262cb46a3bf1d797cc3ec42402e90271acfc4d6621ea9373046a65f933a73"
     },
     {
-      "path": "packages/scriptix-2.9.2540.982-aix.sh",
-      "size": 596588,
-      "sha256": "c0666d2c5a4589d90cb6cc5c24a43a944807590b28c678176ea86bb758afec1d"
+      "path": "packages/scriptix-2.9.2540.1026-aix.sh",
+      "size": 596664,
+      "sha256": "11cbe8ca7de51d40df3a6f4476081d44fceb5304001fe28dcaf35bb73b767eaf"
     },
     {
-      "path": "packages/scriptix-2.9.7-20261215.162210.aix6.1.noarch.rpm",
-      "size": 178906,
-      "sha256": "0ba6396e4996b82e1ad75a3aaea24fdda93af4e1f217eb883e295d061851e2e2"
+      "path": "packages/scriptix-2.9.8-20261215.170623.aix6.1.noarch.rpm",
+      "size": 179027,
+      "sha256": "49d966c48dfdca6d9107ccc53fb64939c79e6279b363f08688423a7e7a04b391"
     },
     {
-      "path": "packages/scriptix-2.9.7-20261215.162210.noarch.rpm",
-      "size": 179114,
-      "sha256": "ef6b3fd5e16d9cc9f0756b1ca048fd2f46b82c0a27d6410d7cb5dc0e8ca7d62a"
+      "path": "packages/scriptix-2.9.8-20261215.170623.noarch.rpm",
+      "size": 179231,
+      "sha256": "4efae4caf3de25ea441fa9ebc085863176982daa72434abd87eb58a85d66fb3b"
     },
     {
-      "path": "packages/scriptix_2.9.7-20261215.162210_all.deb",
-      "size": 178114,
-      "sha256": "9d8bab8245327e45352692b753efab54eaf15ab99f7bec944ca03e8a22164763"
+      "path": "packages/scriptix_2.9.8-20261215.170623_all.deb",
+      "size": 178194,
+      "sha256": "9f13808783cc93f57ee17101901bc3f23ccc2008cf9d56aabc3f9e08e14bf077"
     },
     {
       "path": "packages/SHA256SUMS",
-      "size": 423,
-      "sha256": "797d2ae0b2346e9eef6f43f1dc0de38d6f151ad0aab69ec7863b99c5f75298a5"
+      "size": 424,
+      "sha256": "200e4d01806478dd3c36cc49fb46c3e5c2be4cf60f9587d38a490a2259ca9710"
     },
     {
       "path": "README.md",
       "size": 18280,
-      "sha256": "3fa7edac33c8132e710897c1a55bc925a5ef6c5c9d16b7686c5d6187694b5480"
+      "sha256": "cb8c5845f3d2a7796f6663cb0839491f2ad2bd92c8366340a539a84ba6c65cac"
     },
     {
       "path": "run.bat",
@@ -302,7 +302,7 @@
     {
       "path": "src/ScriptIX.App/app.manifest",
       "size": 781,
-      "sha256": "5a91f253f88b5dd4d8895ec4004b56ab468e64b061e28271ca034800b65f4812"
+      "sha256": "dcbc47840f240ddf0d262ad69e67ad622eb4d03f311b5de8454e4d61da1e4bd6"
     },
     {
       "path": "src/ScriptIX.App/App.xaml",
@@ -331,8 +331,8 @@
     },
     {
       "path": "src/ScriptIX.App/ScriptIX.App.csproj",
-      "size": 806,
-      "sha256": "da5fecfe0723588fbff6405c81cf58c079bfd0276e0b6fc4546b9d12af52f34a"
+      "size": 835,
+      "sha256": "cfe6c67b1d567f9a401ee048e0d3b86637f976bf055be50f68a1e91924852840"
     },
     {
       "path": "src/ScriptIX.App/ScriptIX.ico",
@@ -366,8 +366,8 @@
     },
     {
       "path": "src/ScriptIX.App/Views/MainWindow.xaml",
-      "size": 11281,
-      "sha256": "588d28be64b8711036d43519ad7599f572568a5a4fbb6ecc637d68d7cc5204b0"
+      "size": 11285,
+      "sha256": "1914ec00da841d258e9ea2a37cac57c07b068a54c51abfa867c8d8631ee84ea2"
     },
     {
       "path": "src/ScriptIX.App/Views/MainWindow.xaml.cs",
@@ -432,7 +432,7 @@
     {
       "path": "src/ScriptIX.Cli/ScriptIX.Cli.csproj",
       "size": 630,
-      "sha256": "88ff09cfce0a0bfa5eaefa416bdcbb0824b8b47b843a33054b2e2e8a02386bc4"
+      "sha256": "63e412a7368cb30d8399739719e0bb56c3da1d54876a585f4cc9dc61038290aa"
     },
     {
       "path": "src/ScriptIX.Cli/ScriptIX.ico",
@@ -441,8 +441,8 @@
     },
     {
       "path": "src/ScriptIX.Core/Domain/Models.cs",
-      "size": 14861,
-      "sha256": "f0aa8e1642cf8cdb3cf2f58d0ee7dc66a70a80ac8c433ce413d5992be47dcee3"
+      "size": 14884,
+      "sha256": "32abc4a5099410567ae3d7fbb7ecee1606ca764153ee1e7f238cb66f809dbdf0"
     },
     {
       "path": "src/ScriptIX.Core/Domain/Risk.cs",
@@ -496,8 +496,8 @@
     },
     {
       "path": "src/ScriptIX.Core/Engine/runtime.sh",
-      "size": 164898,
-      "sha256": "b12eb67fef89a27a9f8784879e4dda113bd2372c87035880c689b0155ae8f52a"
+      "size": 164931,
+      "sha256": "cb4bf6abc8f0c53c083a9a6708035cb61278aafa6855ce8a671494d7b5334963"
     },
     {
       "path": "src/ScriptIX.Core/Engine/ScriptBuilder.cs",
@@ -551,8 +551,8 @@
     },
     {
       "path": "src/ScriptIX.Core/Packaging/Packages.cs",
-      "size": 27683,
-      "sha256": "19178115076a8e6b4ab7ae9cf5b0835e4c8b7433a6877322c8100cc2a326a92c"
+      "size": 27825,
+      "sha256": "ec0c476e08a3d8a49afa5db5afb6878fd65abd471632126785742e8af99a3197"
     },
     {
       "path": "src/ScriptIX.Core/Packaging/scap.pl",
@@ -622,7 +622,7 @@
     {
       "path": "src/ScriptIX.Core/ScriptIX.Core.csproj",
       "size": 1203,
-      "sha256": "482802514f0c0709b49c23c75d72876efb465e3af64ad0d545f2677434a13c42"
+      "sha256": "d9202f8451bf857875df06ddce860f3e78da84f7d2c4ba8ef9d91f931cf95f96"
     },
     {
       "path": "src/ScriptIX.Core/Services/AppPaths.cs",
@@ -691,8 +691,8 @@
     },
     {
       "path": "src/ScriptIX.Core/ViewModels/TutorialViewModel.cs",
-      "size": 4065,
-      "sha256": "8489366f9615cba394e56325c232614e705976ecdea3bdc66ab60c728bd390af"
+      "size": 4126,
+      "sha256": "8465827a83213f173f98fdee0a2dbe37d4f21eef0a9e2ccbe6ae5e065f9abc58"
     },
     {
       "path": "src/ScriptIX.Core/ViewModels/ViewModelBase.cs",
@@ -701,8 +701,8 @@
     },
     {
       "path": "TEST_REPORT.md",
-      "size": 8415,
-      "sha256": "10c292689ecce63ab6b77efce542e6b33c5d98298d4501a465b72f372c2e3900"
+      "size": 9245,
+      "sha256": "344f538f11a2fd5cad8a99e2caeaf6521f2833a3c8361e2e78e026c91a4a4e92"
     },
     {
       "path": "tests/ScriptIX.ImportTests/Program.cs",
@@ -717,12 +717,12 @@
     {
       "path": "tests-aix/AIX_VALIDATION_PLAN.md",
       "size": 2638,
-      "sha256": "be450595f28dd04a11b1195309d84218f167a64c99687f35de98b2d32198c2c4"
+      "sha256": "33663db0fd7ce61deb0a175aefceb0b5f7b6c956db4cea33b3c00e3d40c6ad64"
     },
     {
       "path": "tests-aix/preflight.ksh",
       "size": 5884,
-      "sha256": "3ed846a30b50ebc5a4f99ae36893dcf862655b7506d69eaf83367090c6aa799e"
+      "sha256": "93511be164285f6ca007daa06d8de1aef85bb5393018c464084278497eb2a1c8"
     },
     {
       "path": "tests-shell/render.py",

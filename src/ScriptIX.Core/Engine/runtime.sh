@@ -260,8 +260,8 @@ die_usage() { err "Error: $1"; err "Run: sh $SX_SELF --help"; exit 2; }
 
 usage() {
   cat <<'EOF'
-ScriptIX script: checks and hardens AIX, Linux and other Unix servers,
-and logs everything. Plain POSIX sh: AIX 4.1+ ksh88, bash, dash, ksh93,
+ScriptIX script: runs its commands on AIX, Linux and other Unix servers,
+checks or changes them safely, and logs everything. Plain POSIX sh: AIX 4.1+ ksh88, bash, dash, ksh93,
 busybox ash, Solaris (re-runs under /usr/xpg4/bin/sh), HP-UX, BSD.
 
 Usage: sh SCRIPT [options]

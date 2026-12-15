@@ -1,6 +1,46 @@
-# ScriptIX 2.9.7 change report
+# ScriptIX 2.9.8 change report
 
 Last updated: 2026-12-15
+
+## Summary
+
+2.9.8 changes how ScriptIX describes itself, nothing else. ScriptIX was introduced everywhere as a hardening tool, while most of what it does is making and running shell scripts: your own commands, on one server or a fleet, on AIX as well as Linux. The texts now say so.
+
+## What changed and why
+
+| Where | Before | Now |
+|---|---|---|
+| Window title (`AppInfo.Tagline`) | Hardening scripts for Linux & AIX | Script maker and server automation for AIX, Linux & UNIX |
+| Sidebar under the logo | Linux & AIX hardening | AIX, Linux & UNIX scripts |
+| Welcome tour, first page | ...a script that checks or hardens... | ...a script from your own commands, a CIS benchmark or SCAP content... on one server or on many |
+| Generated script, `--help` | checks and hardens AIX, Linux and other Unix servers | runs its commands on AIX, Linux and other Unix servers, checks or changes them safely |
+| `.deb` / `.rpm` summary and description | Check and harden this server... | Run, schedule and report ScriptIX scripts and checks on this server; the description lists running, previewing, applying and undoing scripts first |
+| AIX fileset (`lpp_name`) | ScriptIX checks and hardening | ScriptIX scripts and checks |
+| Windows file description, installer comments | Hardening... | Shell script maker and server automation for AIX, Linux and UNIX |
+
+## Files changed
+
+| File | Change |
+|---|---|
+| `src/ScriptIX.Core/Domain/Models.cs` | Tagline, version |
+| `src/ScriptIX.App/Views/MainWindow.xaml` | Sidebar text |
+| `src/ScriptIX.Core/ViewModels/TutorialViewModel.cs` | Welcome text |
+| `src/ScriptIX.Core/Engine/runtime.sh` | `--help` text |
+| `src/ScriptIX.Core/Packaging/Packages.cs` | Package summary, description, AIX fileset description |
+| `src/ScriptIX.App/ScriptIX.App.csproj` | File description, version |
+| `installer/ScriptIX.iss` | Comments, version |
+| `packages/scriptix_2.9.8-20261215.170623_all.deb` | Rebuilt as 2.9.8 |
+| `packages/scriptix-2.9.8-20261215.170623.noarch.rpm` | Rebuilt as 2.9.8 |
+| `packages/scriptix-2.9.8-20261215.170623.aix6.1.noarch.rpm` | Rebuilt as 2.9.8 |
+| `packages/scriptix-2.9.2540.1026-aix.sh` | Rebuilt as 2.9.8 (AIX fileset version) |
+| `README.md`, `docs/FEATURES.md` | What ScriptIX is used for, every capability |
+
+## Verification
+
+See TEST_REPORT.md: build, import tests, full shell suite, packages, the app's title and sidebar, and the installer.
+
+# Earlier: 2.9.7
+
 
 ## Summary
 

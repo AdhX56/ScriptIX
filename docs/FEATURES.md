@@ -64,7 +64,7 @@ Both make the same check scripts, byte for byte, so the results are the same. PD
 
 ## The scriptix package
 
-The package builders create platform-specific installers from the current source. The files under `packages/` are ScriptIX 2.9.7 builds (see `packages/INSTALL.txt`); rebuild them from the app/CLI after changing the shell side, or to add your own scripts. The basic package content contains 36 checks (`basic`: accounts, files, sshd, network, kernel and AIX password rules; a small set of our own, not a benchmark). To put your own scripts inside, *Script > Packages…* (or *Servers > Package… > Save the files…*, or `scriptix-cli package`) makes:
+The package builders create platform-specific installers from the current source. The files under `packages/` are ScriptIX 2.9.8 builds (see `packages/INSTALL.txt`); rebuild them from the app/CLI after changing the shell side, or to add your own scripts. The basic package content contains 36 checks (`basic`: accounts, files, sshd, network, kernel and AIX password rules; a small set of our own, not a benchmark). To put your own scripts inside, *Script > Packages…* (or *Servers > Package… > Save the files…*, or `scriptix-cli package`) makes:
 
 | File | For | Install by hand |
 |---|---|---|
