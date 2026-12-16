@@ -46,13 +46,14 @@ ScriptIX works alongside configuration-management tools: they manage the systems
 
 ## Editions
 
-| | Community edition | Supported edition |
+| | ScriptIX (open source) | ScriptIX Pro (paid) |
 |---|---|---|
-| What | This repository: ScriptIX 2.10.0, Apache-2.0 | Continued development |
+| What | This repository: ScriptIX 2.10.0, Apache-2.0 | The commercial edition, under continued development |
+| Price | Free | Paid licence |
 | Updates | None planned; the code stays available as is | New releases and features as they are made |
 | Help | Documentation in this repository | Direct support, help with rollout and AIX validation |
 
-This repository is a public snapshot. New features, fixes and updates are developed privately. For the supported edition, see [SUPPORT.md](SUPPORT.md#updates-and-support).
+This repository is the free, open-source edition, frozen at 2.10.0. New features, fixes and updates go into **ScriptIX Pro**, a paid edition. To ask about a licence, see [SUPPORT.md](SUPPORT.md#updates-and-support).
 
 ## Contents
 
@@ -234,7 +235,7 @@ tools/                  Release build, manifest and developer scripts
 
 ## Contributing
 
-This repository is a snapshot and does not take pull requests. Bug reports are welcome; fixes ship in the supported edition. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SUPPORT.md](SUPPORT.md).
+This repository is a snapshot and does not take pull requests. Bug reports are welcome; fixes ship in ScriptIX Pro. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SUPPORT.md](SUPPORT.md).
 
 ## Security
 

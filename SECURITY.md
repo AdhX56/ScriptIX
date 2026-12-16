@@ -6,7 +6,7 @@ ScriptIX generates scripts that run as root on production servers, so security r
 
 | Version | Supported |
 |---|---|
-| 2.10.x (this repository) | Reports accepted; fixes ship in the supported edition |
+| 2.10.x (this repository) | Reports accepted; fixes ship in ScriptIX Pro (paid) |
 | 2.9.x and earlier | No. Regenerate scripts with 2.10.0; exported scripts keep the runtime they were generated with. |
 
 ## Reporting a vulnerability
@@ -20,7 +20,7 @@ Report it privately through GitHub (on the repository page, **Security > Report 
 - the target platform and shell, where relevant;
 - the steps to reproduce, and the impact you expect.
 
-You will receive an acknowledgement. Fixes are made in the supported edition; where a problem affects this public version, a mitigation is described in the advisory.
+You will receive an acknowledgement. Fixes are made in ScriptIX Pro, the paid edition; where a problem affects this public version, a mitigation is described in the advisory.
 
 ## Scope
 

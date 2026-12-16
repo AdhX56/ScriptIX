@@ -2,7 +2,7 @@
 
 Thank you for your interest in ScriptIX.
 
-> **This repository is a public snapshot and does not take pull requests.** Development continues privately. Bug reports are welcome as issues. For updates and support, see [SUPPORT.md](SUPPORT.md#updates-and-support).
+> **This repository is a public snapshot and does not take pull requests.** Development continues in ScriptIX Pro, a paid edition. Bug reports are welcome as issues. For updates and support, see [SUPPORT.md](SUPPORT.md#updates-and-support).
 
 The rest of this document describes the engineering standards the code follows, for anyone building or changing their own copy under the license.
 

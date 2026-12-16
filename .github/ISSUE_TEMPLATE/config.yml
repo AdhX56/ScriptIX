@@ -6,6 +6,6 @@ contact_links:
   - name: Documentation
     url: https://github.com/AdhX56/ScriptIX/blob/main/docs/GUIDE.md
     about: The step-by-step guide covers installation, every workflow and reports.
-  - name: Updates and support
+  - name: ScriptIX Pro (paid) - updates and support
     url: https://github.com/AdhX56/ScriptIX/blob/main/SUPPORT.md#updates-and-support
-    about: Newer versions, new features and direct support.
+    about: The paid edition with newer versions, new features and direct support.

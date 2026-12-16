@@ -7,15 +7,15 @@
 | A defect | [Open a bug report](https://github.com/AdhX56/ScriptIX/issues/new?template=bug_report.yml) |
 | A new capability | [Open a feature request](https://github.com/AdhX56/ScriptIX/issues/new?template=feature_request.yml) |
 | A security vulnerability | Private report, as described in [SECURITY.md](SECURITY.md) |
-| Updates, new features, direct support | [Updates and support](#updates-and-support) |
+| Updates, new features, direct support (ScriptIX Pro, paid) | [Updates and support](#updates-and-support) |
 
 When you report a problem, include the version (`scriptix-cli version` or `scriptix version`), the target platform and shell, and the relevant part of the run log. A run with `--debug` writes `debug_*.txt`, which records every decision without command output. Remove host names and other confidential details first.
 
-This public repository is a snapshot of ScriptIX 2.10.0 and is not updated. Issues are read, but there is no guaranteed response time.
+This public repository is the free, open-source edition of ScriptIX, frozen at 2.10.0, and is not updated. Issues are read, but there is no guaranteed response time.
 
 ## Updates and support
 
-Newer versions, new features and direct support are available privately. To ask about them, write to the maintainer:
+Newer versions, new features and direct support come with **ScriptIX Pro**, the paid edition. To ask about a licence or pricing, write to the maintainer:
 
 adhamallam56 (at) gmail (dot) com
 
