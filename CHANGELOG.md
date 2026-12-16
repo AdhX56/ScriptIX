@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Engineering detail and verification for each release are in [docs/engineering/CHANGE_REPORT.md](docs/engineering/CHANGE_REPORT.md).
 
+> **2.10.0 is the final release of the free open-source edition.** Later versions are released as [ScriptIX Pro](https://github.com/AdhX56/ScriptIX#scriptix-pro), the paid edition.
+
 ## [Unreleased]
 
 ## [2.10.0] - 2026-12-16

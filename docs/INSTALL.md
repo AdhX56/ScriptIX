@@ -1,5 +1,7 @@
 # Installing ScriptIX
 
+> **Note:** this is the free open-source edition, 2.10.0, which is no longer updated. Newer versions come with [ScriptIX Pro](https://github.com/AdhX56/ScriptIX#scriptix-pro), the paid edition.
+
 This document covers the Windows application (installer and portable edition), `scriptix-cli` for Linux and macOS, and the on-host `scriptix` package for Linux and AIX. All files are on the [Releases page](https://github.com/AdhX56/ScriptIX/releases/latest).
 
 - [Verify the download](#verify-the-download)

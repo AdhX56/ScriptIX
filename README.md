@@ -23,6 +23,14 @@
 </p>
 
 <p align="center">
+  <a href="#scriptix-pro"><img alt="ScriptIX Pro: paid edition" src="https://img.shields.io/badge/ScriptIX%20Pro-paid%20edition%20%C2%B7%20updates%20%26%20support-d4a017?style=for-the-badge"></a>
+</p>
+
+> [!IMPORTANT]
+> **This is the free, open-source edition of ScriptIX, frozen at 2.10.0. It will not receive further updates.**
+> All new versions, new features, fixes and support are part of **ScriptIX Pro**, the paid edition. [What ScriptIX Pro includes and how to get it](#scriptix-pro).
+
+<p align="center">
   <img src="docs/images/rules.png" width="860" alt="ScriptIX application, Rules page">
 </p>
 
@@ -44,19 +52,26 @@ Most automation tools assume a modern Linux target: Python on the server, an age
 
 ScriptIX works alongside configuration-management tools: they manage the systems they can reach, and ScriptIX covers the rest with the same discipline.
 
-## Editions
+## ScriptIX Pro
+
+**ScriptIX Pro is the paid, commercial edition of ScriptIX.** This repository holds the free open-source edition, frozen at 2.10.0: it stays available under the Apache-2.0 licence, but it gets no new releases, features or fixes. Everything from here on is developed for ScriptIX Pro.
 
 | | ScriptIX (open source) | ScriptIX Pro (paid) |
 |---|---|---|
-| What | This repository: ScriptIX 2.10.0, Apache-2.0 | The commercial edition, under continued development |
 | Price | Free | Paid licence |
-| Updates | None planned; the code stays available as is | New releases and features as they are made |
-| Help | Documentation in this repository | Direct support, help with rollout and AIX validation |
+| Version | 2.10.0, final | Current version, with every new release |
+| New features | None | Yes, as they are released |
+| Bug and security fixes | None | Yes, with priority for licensed customers |
+| Support | Documentation only | Direct support from the maintainer |
+| Rollout help | None | Help with fleet onboarding, signing and approval keys, patch waves |
+| AIX validation | Not validated on real AIX | Validation on the AIX levels you run |
+| Custom rules and profiles | Do it yourself | Available on request |
 
-This repository is the free, open-source edition, frozen at 2.10.0. New features, fixes and updates go into **ScriptIX Pro**, a paid edition. To ask about a licence, see [SUPPORT.md](SUPPORT.md#updates-and-support).
+**How to get ScriptIX Pro:** write to the maintainer at the address under [Updates and support](SUPPORT.md#updates-and-support). Say which platforms you run, roughly how many servers, and what you need. Pricing depends on the size of the fleet and the level of support, and is quoted on request.
 
 ## Contents
 
+- [ScriptIX Pro](#scriptix-pro)
 - [Use cases](#use-cases)
 - [Features](#features)
 - [Installation](#installation)
