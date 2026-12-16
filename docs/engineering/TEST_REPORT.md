@@ -1,6 +1,20 @@
-# ScriptIX 2.9.8 test report
+# ScriptIX 2.10.0 test report
 
-## Description round, 2026-12-15 (latest)
+## Fleet, approval and patching round, 2026-12-16 (latest)
+
+| Area | What was done | Result |
+|---|---|---|
+| Build | `dotnet build ScriptIX.sln -c Release` | 0 warnings, 0 errors |
+| Import tests | `tests/ScriptIX.ImportTests`, with new dashboard, patch planner and approval cases | 175 of 175 pass |
+| Shell suite | all 32 files under `dash` and `bash` (WSL Ubuntu), including the new `t33_four_eyes_approval.py` | 32 of 32 pass |
+| Four-eyes approval | t33: approved run and audit line; missing, expired, edited, other script, own key, outsider key, ticket mismatch; unsigned script; server policy file (cannot be overridden); dry run; preflight; round trip with the Linux `scriptix-cli approve` | 22 checks per shell, all pass |
+| Fleet dashboard | 8 hosts, 44 result files; HTML checked in a browser (light and dark), JSON, `--fail-under` | Fleet score, regressions and stale server correct; exit 1 below the threshold |
+| Patch kits | apt, dnf and AIX kits generated; unsafe `--source` refused; apt security preview run read-only on Ubuntu 24.04 | 4 of 4 checks pass; pending updates detected as non-security, matching `apt-get -s` |
+| Linux CLI | `scriptix-cli-2.10.0-linux-x64.tar.gz` extracted in WSL | Execute bit kept; `version` prints 2.10.0; generate, validate, check, report, package, keygen, sign, verify-sig, approve tested |
+| Release files | `tools/build-release.ps1` | Portable zip, installer, 4 CLI archives, SHA256SUMS |
+| Not done | AIX, macOS, the dashboard button in the running app | Not tested |
+
+## Description round, 2026-12-15
 
 | Area | What was done | Result |
 |---|---|---|

@@ -38,6 +38,7 @@ csum -h SHA256 scriptix-*.rpm                      # AIX
 | `scriptix schedule daily 02:30` | Scan every day |
 | `scriptix ship DEST`, `scriptix collect --to DEST` | Send reports; `collect` makes verified copies (SHA-256, never overwrites) |
 | `--require-signature`, `/etc/scriptix/require_signed` | Optional detached signatures (off by default) |
+| `--require-approval`, `/etc/scriptix/require_approval` | Optional four-eyes approval: `SCRIPT.approval` from a second person, keys in `/etc/scriptix/approver_keys/` |
 | `scriptix content`, `info`, `eval`, `add FILE.xml` | SCAP content, as with `oscap` (requires `perl`) |
 | `scriptix help` | Everything else |
 
@@ -53,4 +54,4 @@ scriptix-cli package SCRIPT.sh --content FILE.xml --out out\packages
 
 ## Test status
 
-The `.deb` is installed and exercised on Ubuntu 24.04 for each release. The RPMs are checked with `rpm -K` and `rpm -qpl`. The AIX files have not yet been run on AIX; validate them on a test server first, following [tests/aix/AIX_VALIDATION_PLAN.md](../tests/aix/AIX_VALIDATION_PLAN.md).
+The `.deb` is installed and exercised on Ubuntu 24.04 for each release. The RPMs are checked with `rpm -K` and `rpm -qpl`. The AIX files have not yet been run on AIX; validate them on a test server first, following [tests/aix/AIX_VALIDATION_PLAN.md](https://github.com/AdhX56/ScriptIX/blob/main/tests/aix/AIX_VALIDATION_PLAN.md).

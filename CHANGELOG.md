@@ -6,12 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Changed
-- Repository layout: tests under `tests/` (`shell`, `aix`, `ScriptIX.ImportTests`), engineering records under `docs/engineering/`, helper scripts under `tools/`. Prebuilt packages are no longer stored in the source tree; they are published as release assets (see [docs/PACKAGES.md](docs/PACKAGES.md)).
+## [2.10.0] - 2026-12-16
 
 ### Added
+- **Fleet compliance dashboard.** `scriptix-cli dashboard DIR...` and **Results > Fleet dashboard…** in the app build one self-contained HTML page from every `results_*.csv` under the folders given, such as a collector folder: compliance per server with a trend line, rules that changed since each server's previous run (regressions first), the most common failures across the fleet and servers not scanned recently. `--json` writes the same data; `--fail-under PCT` makes scheduled jobs fail when the fleet drops below a threshold.
+- **Four-eyes approval.** `scriptix-cli approve SCRIPT --key approver.key --ticket CHG...` writes `SCRIPT.approval`, a signed statement of the script's SHA-256, ticket, approver and expiry. With `--require-approval`, or on servers with `/etc/scriptix/require_approval`, a modifying run is refused unless the approval verifies against `/etc/scriptix/approver_keys/`, matches the script, has not expired, matches `--ticket`, and was made with a different key from the one that signed the script. The server policy cannot be overridden from the command line; approval implies a required signature; the installed `scriptix apply` command enforces it too. `scriptix-cli verify-approval` checks an approval as a server would.
+- **Patch kits.** `scriptix-cli patch` writes an editable patch plan, a runbook for rolling out in waves, a read-only preview script, the apply script and an undo script where the platform supports one. Linux: `dnf`, `yum`, `apt`, `zypper`, security-only or all updates; `dnf`/`yum` undo rolls back exactly the transaction the run made. AIX: TL/SP from an lpp_source or NFS directory with `install_all_updates`, interim fixes with `emgr` (preview first, removed by the undo script), an optional `alt_disk_copy` clone as the way back, `lppchk -v` before and after. Steps already done are skipped, prechecks stop the run, and the last step reports or performs the reboot.
+- **`scriptix-cli` for Linux and macOS.** Self-contained archives for Linux x64 and arm64 and macOS Intel and Apple silicon are part of each release.
+- Documentation site configuration for GitHub Pages (`docs/_config.yml`, `docs/index.md`).
+
+### Changed
+- README: positioning for AIX and mixed UNIX estates, comparison with agent-based and Python-based tools, and the new features.
+- Repository layout: tests under `tests/` (`shell`, `aix`, `ScriptIX.ImportTests`), engineering records under `docs/engineering/`, helper scripts under `tools/`. Prebuilt packages are no longer stored in the source tree; they are published as release assets (see [docs/PACKAGES.md](docs/PACKAGES.md)).
+- Links from the documentation to files outside `docs/` point at GitHub, so they also work on the documentation site.
+
+### Added (repository)
 - `tests/shell/run-all.sh`: runs the whole shell suite and prints a summary.
 - `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, issue and pull request templates, `.editorconfig`.
+
+Scripts made with earlier versions keep working unchanged; regenerate them to use `--require-approval`.
 
 ## [2.9.8] - 2026-12-15
 
@@ -98,7 +111,8 @@ First public release.
 
 MAX Compatibility is a conservative portability mode, **not a mathematical guarantee** that an arbitrary command will exist or be accepted on every installation. It cannot override permissions, missing packages, vendor patches, shell customizations, utility-specific options or local security policy. It rejects known incompatibilities and keeps the script in POSIX `sh`; command availability and behavior must still be checked on the actual server.
 
-[Unreleased]: https://github.com/AdhX56/ScriptIX/compare/v1.2...HEAD
+[Unreleased]: https://github.com/AdhX56/ScriptIX/compare/v2.0...HEAD
+[2.10.0]: https://github.com/AdhX56/ScriptIX/releases/tag/v2.0
 [2.9.8]: https://github.com/AdhX56/ScriptIX/releases/tag/v1.2
 [2.9.7]: https://github.com/AdhX56/ScriptIX/releases/tag/v1.1
 [2.9.6]: https://github.com/AdhX56/ScriptIX/releases/tag/v1

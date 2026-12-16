@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how ScriptIX is organized, the invariants every change must preserve, and where to find each subsystem. Build and test procedures are in [BUILD.md](../BUILD.md); the contribution process is in [CONTRIBUTING.md](../../CONTRIBUTING.md).
+This document describes how ScriptIX is organized, the invariants every change must preserve, and where to find each subsystem. Build and test procedures are in [BUILD.md](../BUILD.md); the contribution process is in [CONTRIBUTING.md](https://github.com/AdhX56/ScriptIX/blob/main/CONTRIBUTING.md).
 
 ## Overview
 
@@ -67,4 +67,4 @@ These rules hold in every release. The test suites enforce most of them; reviewe
 
 ## Release obligations
 
-Each release updates the version in every place that carries it (`tools/make_release_manifest.py` verifies this), [CHANGELOG.md](../../CHANGELOG.md), the [change report](CHANGE_REPORT.md) and the [test report](TEST_REPORT.md), and keeps every test green. Known limits and unverified areas are recorded in those reports; the AIX plan is [tests/aix/AIX_VALIDATION_PLAN.md](../../tests/aix/AIX_VALIDATION_PLAN.md).
+Each release updates the version in every place that carries it (`tools/make_release_manifest.py` verifies this), [CHANGELOG.md](https://github.com/AdhX56/ScriptIX/blob/main/CHANGELOG.md), the [change report](CHANGE_REPORT.md) and the [test report](TEST_REPORT.md), and keeps every test green. Known limits and unverified areas are recorded in those reports; the AIX plan is [tests/aix/AIX_VALIDATION_PLAN.md](https://github.com/AdhX56/ScriptIX/blob/main/tests/aix/AIX_VALIDATION_PLAN.md).

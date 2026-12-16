@@ -547,6 +547,17 @@ On the server, `scriptix diff cis` shows the same.
 
 On the server: `scriptix report NAME` makes the HTML page. `--results F.xml` and `--results-arf F.xml` make XCCDF and ARF, `--csv F` the rows. PDF, Word and Excel are only in the app: bring the CSV or XML to Windows and open it there.
 
+## 18a. See the whole fleet on one page
+
+When the results of many servers are in one folder (for example the collector folder from 18b, or the folders **Run on ticked** fills), press **Fleet dashboard…** on page **4 Results** and choose that folder. ScriptIX looks through it and all its subfolders and makes one HTML page:
+
+* a score per server (passed out of passed + failed in its latest run), with a small line showing how it moved over time;
+* **Changes since the previous run**: rules that passed before and fail now come first;
+* **Most common failures**: the rules that fail on the most servers, which is usually where to start;
+* servers with no run in the last 7 days are marked **stale**.
+
+The page needs no internet and can be mailed or attached to a change. From the command line: `scriptix-cli dashboard FOLDER --out fleet.html`; add `--fail-under 90` to make a scheduled job fail when the fleet drops below 90%.
+
 ## 18b. Keep a verified copy of every run on a collector
 
 A **collector** is a server or a shared folder that receives a copy of each run's reports and logs, so the evidence survives even if the scanned server is lost. The copy is checked at the collector (size and SHA-256), nothing is ever overwritten, and the originals stay where they are. Snapshots and backups are never sent.
@@ -670,6 +681,9 @@ scriptix validate myfile.xml
 | See what failed | **4 Results** | `scriptix results` |
 | Is the server ready? | **Run over SSH…**, Run args `--preflight` | `scriptix preflight` |
 | Prove who made a script (optional, off by default) | not in the app yet | `scriptix-cli sign SCRIPT.sh --key corp.key`, then `sh SCRIPT --verify-signature` |
+| Have a second person approve a change (optional) | not in the app yet | `scriptix-cli approve SCRIPT.sh --key approver.key --ticket CHG...`, then `sh SCRIPT --prod --require-approval` |
+| Patch servers | not in the app yet | `scriptix-cli patch --os linux --pm dnf` or `--os aix ...`, then follow `RUNBOOK.md` |
+| See the whole fleet | **4 Results > Fleet dashboard…** | `scriptix-cli dashboard FOLDER --out fleet.html` |
 | Keep a verified copy on a collector | **4 Results > Send copies…** | `scriptix collect NAME --to DEST` |
 | Preview a fix | **Copy ready to paste** | `scriptix preview NAME` |
 | Fix | **Fix failed →** | `scriptix apply NAME` |

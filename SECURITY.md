@@ -6,7 +6,8 @@ ScriptIX generates scripts that run as root on production servers, so security r
 
 | Version | Supported |
 |---|---|
-| 2.9.x | Yes |
+| 2.10.x | Yes |
+| 2.9.x | Security fixes only |
 | Earlier | No. Regenerate scripts with the current version; exported scripts keep the runtime they were generated with. |
 
 ## Reporting a vulnerability
@@ -24,6 +25,6 @@ You will receive an acknowledgement, and a fix or a mitigation will be published
 
 ## Scope
 
-In scope, for example: command or shell injection through any input (rule files, SCAP content, option values, file names); a way to make a modifying run skip its confirmation, snapshot or integrity check; secrets written to logs, results or reports; a signature or checksum check that can be bypassed; evidence on a collector that can be overwritten.
+In scope, for example: command or shell injection through any input (rule files, SCAP content, option values, file names); a way to make a modifying run skip its confirmation, snapshot or integrity check; secrets written to logs, results or reports; a signature, approval or checksum check that can be bypassed; evidence on a collector that can be overwritten.
 
 Out of scope: findings that require an attacker who is already root on the target server, and the content of third-party benchmarks.

@@ -7,7 +7,7 @@ namespace ScriptIX;
 public static class AppInfo
 {
     public const string Name = "ScriptIX";
-    public const string Version = "2.9.8";
+    public const string Version = "2.10.0";
     public const string Tagline = "Script maker and server automation for AIX, Linux & UNIX";
 }
 

@@ -26,7 +26,7 @@ body:
     attributes:
       label: ScriptIX version
       description: Output of `scriptix-cli version`, or `scriptix version` on the server.
-      placeholder: "2.9.8"
+      placeholder: "2.10.0"
     validations:
       required: true
   - type: input

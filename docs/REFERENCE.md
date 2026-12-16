@@ -1,4 +1,4 @@
-# ScriptIX 2.9.8: complete reference (A to Z)
+# ScriptIX 2.10.0: complete reference (A to Z)
 
 This is the one place that states exactly what ScriptIX does, what it does not do, and what was and was not verified.
 Everything here was checked against the source of this release. Where something is unverified, it says so.
@@ -80,6 +80,7 @@ Safety: `--prod` (mandatory snapshot, stop at first failure, rollback on failed 
 `--rollback fail|health|off` (default fail; `off` needs `YES` twice). `--health-cmd CMD`. `--confirm-window SEC` (+ `--keep` / `--revert` from a second login). `--no-snapshot` (needs `YES` twice). `--undo MANIFEST` (+ `--undo-only ID,ID`, `--dry-run`).
 
 Signing (optional): `--require-signature`, `--sig FILE`, `--pubkey FILE`, `--allow-unsigned`, `--verify-signature`. See section 8.
+Four-eyes approval (optional): `--require-approval`, `--approval FILE`, `--approver-keys DIR`. See section 8b.
 
 Delivery: `--ship`, `--ship-when`, `--ship-key`, `--ship-port` (older flat archive). `--collect`, `--collect-files`, `--collect-dir`, `--collect-group`, `--collect-key`, `--collect-port`, `--collect-known-hosts`, `--collect-when`, `--collect-allow-unverified`, `--collect-run DIR`. See section 9.
 
@@ -106,7 +107,7 @@ Via the installed command the folder is under `/var/lib/scriptix/runs/NAME/`.
 `list`, `scan [NAME...]`, `status`, `results`, `diff`, `export`, SCAP: `content`, `info`, `eval`, `add`, `report`, `guide`, `fix`, `tailor`, `validate`, `xccdf ...`.
 Other servers: `ssh [USER@]HOST...` (options: `-c`, `--profile`, `--out`, `-f`, `-s`, `-i`, `-p`, `--sudo`, `-q`, `--via pipe|scp|scp-old|sftp|rsync`, `--jump`, `--ssh-opt`, `--apply NAME`, `--ticket`, `--ship*`, `--max-fail`, `--continue-on-fail`, `--window`, `--no-syslog`), `servers`.
 Safety/ops: `preflight`, `preview`, `apply NAME [options]`, `undo [MANIFEST] [--only] [--dry-run]`, `snapshot`, `restore`, `exceptions [list|add|remove]`, `ship`, **`collect`**, `audit`, `summary`.
-`apply` passes its options to the script and first checks that the script still matches its SHA-256. If signing is on (`--require-signature` or `/etc/scriptix/require_signed`) it also checks the signature **from outside the script**.
+`apply` passes its options to the script and first checks that the script still matches its SHA-256. If signing is on (`--require-signature`, `--require-approval`, `/etc/scriptix/require_signed` or `/etc/scriptix/require_approval`) it also checks the signature **from outside the script**.
 Run `scriptix` with no arguments for the full text.
 
 ## 8. Script signing (optional, OFF by default)
@@ -127,6 +128,40 @@ App: create `%LOCALAPPDATA%\ScriptIX\signing.json` with `KeyPath`, `Signer`, `Pa
 **Algorithm:** RSA, SHA-256, PKCS#1 v1.5, checked with `openssl dgst -sha256 -verify`. `.sig` is base64; `#` header lines in it are informational and not covered. Key id = first 16 hex of SHA-256 of the public key (SPKI DER).
 **Rules when on:** a present-but-wrong signature is never overridden. A missing signature can be overridden only with `--require-signature --allow-unsigned` (audited as `unsigned_override`), never under the server policy file. No `openssl` → fails closed (when required). The runtime pins `PATH=/usr/bin:/bin:/usr/sbin:/sbin`: an `openssl` only in `/opt/freeware/bin` (common on AIX) is not found; link it into `/usr/bin`.
 **Limit:** an edited script can skip its own checks; `scriptix apply` verifies from outside, a hand-run edited script does not protect itself.
+
+## 8b. Four-eyes approval (optional, OFF by default)
+
+**Why:** a signature proves who wrote a script. Many change processes also require that a *second* person approved this exact change before it runs in production.
+
+**Turn it on** per run (`--require-approval`) or for a whole server (create `/etc/scriptix/require_approval`, owned by root). Under the server policy nothing on the command line can turn it off, and `--approver-keys` is ignored. Approval always requires the author's signature as well (section 8), so `--allow-unsigned` has no effect.
+
+**Approve (on the approver's PC or automation host):**
+`scriptix-cli approve SCRIPT.sh --key approver.key --ticket CHG0042 [--approver NAME] [--valid 8h] [--password-env VAR]` → `SCRIPT.sh.approval`.
+`--valid` is 1 minute to 90 days (`90m`, `8h`, `3d`); the default is 8 hours. The command refuses a key that signed the script.
+`scriptix-cli verify-approval SCRIPT.sh --pub approver.pem` checks it as a server would.
+
+**On the server:** put the approvers' public keys in `/etc/scriptix/approver_keys/` (root-owned, not writable by others), separate from the authors' keys in `/etc/scriptix/trusted_keys/`. Copy `SCRIPT.sh.sig` and `SCRIPT.sh.approval` next to the script.
+
+**What is checked:** the approval is a signed statement (`scriptix-approval 1`, script SHA-256, ticket, approver, expiry in UTC). The run is refused (exit 3, nothing changed, audited) when the approval is missing, not signed by an approver key, changed after signing, for another script, expired, made with the key that signed the script, or for another ticket than `--ticket`. An approved run records `approval_verified` with the approver, the ticket and the author's key id; the approval's ticket becomes the run's ticket when `--ticket` is not given. `--preflight` shows the approval state. Dry runs and check scripts need no approval.
+
+## 8c. Patch kits (`scriptix-cli patch`)
+
+`scriptix-cli patch --os linux --pm dnf|yum|apt|zypper [--scope security|all]` or `scriptix-cli patch --os aix [--source DIR --level 7300-03-01-2446] [--ifix FILE[=LABEL]]... [--alt-disk hdiskN]`, with `[--reboot never|if-needed] [--min-free-mb N] [--timeout SECONDS] [--prod] [--out DIR]`.
+
+The kit folder holds `patch_plan.csv` (every command, as a ScriptIX rules file you can edit and load in the app), `RUNBOOK.md` (waves, approval, rollback), `scriptix_check.sh` (read-only: what is pending), `scriptix_apply.sh` (stops at the first failed step) and `scriptix_undo_rules.sh` where the platform can undo.
+
+| Platform | Prechecks | Patch | Undo |
+|---|---|---|---|
+| dnf, yum | package manager present, free space in `/var` | `upgrade --security` or `upgrade`; the transaction id is kept in `/var/lib/scriptix/patch_txn` | `history undo` of exactly that transaction |
+| apt | as above | `unattended-upgrade` (security) or `apt-get upgrade` keeping local configuration | none: take a snapshot or backup |
+| zypper | as above | `patch --category security` or `update` | none (snapper on Btrfs) |
+| AIX | `lppchk -v`, free space in `/usr`, update source readable | optional `alt_disk_copy` clone; `install_all_updates` to the given level; `emgr -p` then `emgr -X` per interim fix; `lppchk -v` afterwards | `emgr -r -L LABEL`; TL/SP: boot the clone |
+
+Every step is skipped when it is already done (level reached, fix installed, nothing pending), so a kit can be run again. The reboot step reports a needed reboot, or reboots in one minute with `--reboot if-needed`. The AIX commands follow IBM's documented usage but have not been run on AIX by the project yet.
+
+## 8d. Fleet dashboard (`scriptix-cli dashboard`)
+
+`scriptix-cli dashboard DIR|RESULTS... [--out dashboard.html] [--json F.json] [--title T] [--stale-days 7] [--fail-under PCT]` reads every `results_*.csv` under the folders, for example a collector folder. Per server: compliance of the latest run (passed / (passed + failed)), trend, passed, failed and other counts, last run and stale flag. Fleet: overall compliance, servers with failures, regressions (rules that passed in the previous run of the same kind and fail now) and the most common failures. Output is one HTML file with no external resources; `--json` writes the same data. `--fail-under` exits 1 when the fleet compliance is below the threshold. In the app: **Results > Fleet dashboard…**.
 
 ## 9. Verified collection (`--collect`)
 
@@ -156,16 +191,16 @@ Every modifying run first snapshots configuration files and system state into `s
 Root required for modifying runs; one run at a time (lock in `/var/run/scriptix.lock` or `/tmp/scriptix.lock`); at least 100 MB free (`SX_MINFREE_MB`); change window; host-name confirmation with `--prod`; `--preflight` reports all of these read-only (exit 0 ready, 3 not ready).
 
 ## 12. Reports and SCAP
-Export from Results: PDF (needs Edge or Chrome), Word, Excel, CSV, HTML, text, Markdown, JSON, XCCDF, ARF. `scriptix-cli report`, `compare`, `matrix`, `cvss`, `oscap`, `fix --type bash|ansible|puppet|kubernetes|ignition|blueprint|kickstart|bootc`, `tailor`, `guide`, `info`, `check-content`, `profiles`, `validate`. Full list: `scriptix-cli` with no arguments. SCAP/OVAL evaluation here is as implemented in earlier versions; **no new SCAP/OVAL work or fixtures were added in 2.9.6.**
+Export from Results: PDF (needs Edge or Chrome), Word, Excel, CSV, HTML, text, Markdown, JSON, XCCDF, ARF. `scriptix-cli report`, `compare`, `matrix`, `dashboard`, `cvss`, `oscap`, `fix --type bash|ansible|puppet|kubernetes|ignition|blueprint|kickstart|bootc`, `tailor`, `guide`, `info`, `check-content`, `profiles`, `validate`. Full list: `scriptix-cli` with no arguments. SCAP/OVAL evaluation here is as implemented in earlier versions; **no new SCAP/OVAL work or fixtures were added since 2.9.6.**
 
-## 13. What 2.9.8 does NOT do
-SCAP/OVAL fixtures; remediation dependency/ordering work; new snapshot/restore features; Windows Credential Manager (profiles keep only a key path); a retry button in the app (it copies the command); live per-destination progress in the app; any AIX run; any .NET build. The earlier review's reported timeout hang could not be reproduced on Linux.
+## 13. What 2.10.0 does NOT do
+Run on AIX (the patch kits, approvals and runtime are tested on Linux only); patch kits for Solaris, HP-UX or the BSDs; SUMA downloads or NIM operations (the AIX kit uses an lpp_source or NFS directory you provide); an approval flow inside the Windows application (approve with `scriptix-cli`); carrying `.sig` and `.approval` files over the app's SSH runs (use packages or the hand-off folder); a hosted dashboard service (the dashboard is a file); Windows Credential Manager; SCAP/OVAL fixture work.
 
 ## 14. Migrating
-From 2.9.5: nothing is required. `--prod` behaves as before. Signing and collection are new and optional. Regenerate scripts to get 2.9.6 and 2.9.7 features (old scripts keep the runtime they were made with).
+From 2.9.x: nothing is required. Approval, patch kits and the dashboard are new and optional; regenerate scripts to get `--require-approval`. From 2.9.5: nothing is required. `--prod` behaves as before. Signing and collection are new and optional. Regenerate scripts to get 2.9.6 and 2.9.7 features (old scripts keep the runtime they were made with).
 
 ## 15. Tests (what each file covers)
-`t26` signatures · `t27` timeouts/interrupts · `t28` ssh signature plumbing · `t29` collection (fake ssh) · `t30` installed `scriptix collect` · `t31` Windows profile rules vs server rules · `t24/t25` `--ship` · `t13/t14` snapshot, rollback · `t17` verbose progress · `t19` enterprise controls · `t20` diagnosability · `t21`, `t22`, `t23` package, exceptions, fleet · `t5–t9` AIX/POSIX compatibility rules · `t10/t11` backup · `t12` ssh arguments · `t15/t16` C#/XAML static checks · `t18` this documentation set exists and is current · `t4` handoff · `t1`, `t3` apply, restore and rollback basics.
+`t33` four-eyes approval (and the Linux `scriptix-cli` round trip) · `t26` signatures · `t27` timeouts/interrupts · `t28` ssh signature plumbing · `t29` collection (fake ssh) · `t30` installed `scriptix collect` · `t31` Windows profile rules vs server rules · `t24/t25` `--ship` · `t13/t14` snapshot, rollback · `t17` verbose progress · `t19` enterprise controls · `t20` diagnosability · `t21`, `t22`, `t23` package, exceptions, fleet · `t5–t9` AIX/POSIX compatibility rules · `t10/t11` backup · `t12` ssh arguments · `t15/t16` C#/XAML static checks · `t18` this documentation set exists and is current · `t4` handoff · `t1`, `t3` apply, restore and rollback basics.
 
 ## 16. Glossary
 **Collector** a server or folder that receives copies of run evidence. **Run folder** the output folder of one run. **Run id** `RUN-YYYYMMDD_HHMMSS`. **Snapshot** copy of config files/state before the first change. **Manifest** list of files with size and SHA-256 (also the changes manifest used by `--undo`; the two are different files). **Preflight** read-only readiness report. **Trusted key** a public key in `/etc/scriptix/trusted_keys/`.

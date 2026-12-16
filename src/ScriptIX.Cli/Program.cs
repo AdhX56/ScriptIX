@@ -46,6 +46,11 @@ usage:
       INPUT: rules .csv/.json, SCAP .xml, CIS benchmark .pdf (experimental), compliance scan report (.pdf, .nessus, .csv), or a command list .txt/.sh
       Rules: the ticked rules are used (--all: every rule with a fix; risky ones too, so be careful).
       --check-only: one script that checks every rule of the profile and changes nothing.
+  scriptix-cli patch --os linux --pm dnf|yum|apt|zypper [--scope security|all] [--reboot never|if-needed] [--out DIR]
+  scriptix-cli patch --os aix [--source DIR --level 7300-02-02-2420] [--ifix FILE[=LABEL]]... [--alt-disk hdiskN] [--reboot never|if-needed] [--out DIR]
+      A patch kit: patch_plan.csv (every command, editable), RUNBOOK.md (waves, approval, rollback) and the scripts:
+      scriptix_check.sh (read-only preview: what is pending), scriptix_apply.sh (prechecks, patch, verify; stops at the
+      first failure) and scriptix_undo_rules.sh where the platform can undo (dnf/yum history, emgr -r). [--min-free-mb N] [--prod]
   scriptix-cli validate INPUT [--aix-strict]  report status counts, problems and portability notes
   scriptix-cli profiles FILE.xml|.pdf  list the profiles in a SCAP file or CIS PDF
 
@@ -64,6 +69,11 @@ usage:
   scriptix-cli keygen [--out DIR] [--name NAME] [--password-env VAR]   make a signing key pair (NAME.key private, NAME.pem public for /etc/scriptix/trusted_keys/)
   scriptix-cli sign SCRIPT.sh... --key NAME.key [--signer NAME] [--password-env VAR]   write SCRIPT.sh.sig. Optional: a server checks it only when signing is turned on (--require-signature or /etc/scriptix/require_signed). Sign the script LAST: any later change breaks it
   scriptix-cli verify-sig SCRIPT.sh --pub NAME.pem                     check SCRIPT.sh.sig against a public key
+  scriptix-cli approve SCRIPT.sh --key APPROVER.key [--ticket CHG...] [--approver NAME] [--valid 8h] [--password-env VAR]
+      four-eyes: a SECOND person approves this exact (signed) script; writes SCRIPT.sh.approval. Servers with
+      /etc/scriptix/require_approval (or runs with --require-approval) refuse to change anything without it.
+      Install the approvers' public keys in /etc/scriptix/approver_keys/. --valid: 1m to 90d, default 8h.
+  scriptix-cli verify-approval SCRIPT.sh --pub APPROVER.pem            check SCRIPT.sh.approval as a server would
   scriptix-cli package [SCRIPT.sh...] [--content FILE.xml] [--type deb,rpm,aixrpm,aix] [--out DIR]   packages with the scriptix command, these scripts and SCAP files
   scriptix-cli handoff SCRIPT.sh [--check] [--out DIR] [--gzip] [--chunk KB]
       A folder to carry to a server with no connection from this PC: the script, run.sh (checks it, runs it, keeps the results),
@@ -72,6 +82,11 @@ usage:
   scriptix-cli serve DIR [--bind IP] [--port N] [--minutes N]    lets servers download the files of DIR from this PC for a while
                                                                  (prints the curl, wget and perl commands to type on the server)
   scriptix-cli matrix RESULTS... [--out F.csv]                   several servers' results side by side
+  scriptix-cli dashboard DIR|RESULTS... [--out F.html] [--json F.json] [--title T] [--stale-days N] [--fail-under PCT]
+      Fleet compliance dashboard from every results_*.csv under the folders (for example a --collect folder):
+      score per server, trend, rules that changed since the previous run, most common failures, servers not
+      scanned recently. One self-contained HTML file; nothing is sent anywhere. --fail-under: exit 1 when the
+      fleet score is below PCT (for scheduled jobs and pipelines).
   scriptix-cli version
 """);
     return 2;
@@ -176,6 +191,37 @@ try
                 Console.WriteLine($"Signed {f} -> {sig}  (key id {kid})");
             }
             return 0;
+        }
+
+        case "approve":
+        {
+            var key = Opt("--key");
+            var pwEnv = Opt("--password-env");
+            var pw = pwEnv == null ? null : Environment.GetEnvironmentVariable(pwEnv);
+            var ticket = Opt("--ticket") ?? "";
+            var approver = Opt("--approver") ?? Environment.UserName;
+            var valid = ScriptApproval.ParseValidity(Opt("--valid") ?? "8h");
+            if (key == null || a.Count != 1) return Usage("approve SCRIPT.sh --key APPROVER.key [--ticket CHG...]");
+            if (a[0].StartsWith('-')) return Usage("unknown option: " + a[0]);
+            if (!File.Exists(a[0] + ".sig")) Console.Error.WriteLine($"Note: {a[0]} is not signed. Servers that require approval also require the author's signature (scriptix-cli sign).");
+            var (path, info) = ScriptApproval.Approve(a[0], key, ticket, approver, valid, pw);
+            Console.WriteLine($"Approved {a[0]} -> {path}");
+            Console.WriteLine($"  approver {info.Approver} (key id {info.KeyId}){(info.Ticket.Length > 0 ? ", ticket " + info.Ticket : "")}");
+            Console.WriteLine($"  valid until {info.ExpiresUtc:yyyy-MM-dd HH:mm} UTC, for SHA-256 {info.ScriptSha256}");
+            return 0;
+        }
+
+        case "verify-approval":
+        {
+            var pub = Opt("--pub");
+            if (pub == null || a.Count != 1) return Usage("verify-approval SCRIPT.sh --pub APPROVER.pem");
+            try
+            {
+                var info = ScriptApproval.Verify(a[0], pub);
+                Console.WriteLine($"OK: {a[0]} is approved by {info.Approver} (key id {info.KeyId}){(info.Ticket.Length > 0 ? " for " + info.Ticket : "")}, valid until {info.ExpiresUtc:yyyy-MM-dd HH:mm} UTC");
+                return 0;
+            }
+            catch (FormatException e) { Console.WriteLine("FAILED: " + e.Message); return 1; }
         }
 
         case "verify-sig":
@@ -383,6 +429,51 @@ try
             var sets = a.Select(f => { var (rows, _) = LoadResults(f); return new FleetResult(ResultsParser.Describe(Path.GetFileName(f)).Host is { Length: > 0 } h ? h : Path.GetFileNameWithoutExtension(f), rows); }).ToList();
             Output(path, FleetMatrix.Csv(FleetMatrix.Build(sets)));
             return 0;
+        }
+
+        case "dashboard":
+        {
+            var path = Opt("--out") ?? "dashboard.html";
+            var json = Opt("--json");
+            var title = Opt("--title") ?? "ScriptIX fleet compliance";
+            var stale = int.Parse(Opt("--stale-days") ?? "7", CultureInfo.InvariantCulture);
+            var under = Opt("--fail-under");
+            if (a.Count < 1) return Usage("dashboard needs folders or results files");
+            var m = FleetDashboard.Build(a, title, stale);
+            Output(path, FleetDashboard.Html(m));
+            if (json != null) Output(json, FleetDashboard.Json(m));
+            var score = m.FleetScore;
+            Console.Error.WriteLine($"{m.Hosts.Count} servers, {m.Hosts.Sum(h => h.Runs.Count)} runs, fleet compliance {(score == null ? "n/a" : score.Value.ToString("0.#", CultureInfo.InvariantCulture) + "%")}, "
+                + $"{m.Hosts.Count(h => h.Latest.Failed > 0)} with failures, {m.Drift.Count(d => d.Now == "FAIL")} regressions, {m.Hosts.Count(h => h.Stale)} stale"
+                + (m.Skipped.Count > 0 ? $", {m.Skipped.Count} files not read" : ""));
+            if (under != null && (score ?? 0) < double.Parse(under, CultureInfo.InvariantCulture))
+            {
+                Console.Error.WriteLine($"Fleet compliance is below {under}%.");
+                return 1;
+            }
+            return 0;
+        }
+
+        case "patch":
+        {
+            var po = new PatchOptions(Opt("--os") ?? throw new ArgumentException("patch needs --os aix or --os linux"),
+                Opt("--pm") ?? "", Opt("--scope") ?? "security", Opt("--source") ?? "", Opt("--level") ?? "", Many("--ifix"),
+                Opt("--alt-disk") ?? "", Opt("--reboot") ?? "never", int.Parse(Opt("--min-free-mb") ?? "1024", CultureInfo.InvariantCulture));
+            if (po.Os.Equals("linux", StringComparison.OrdinalIgnoreCase) && po.PackageManager.Length == 0) return Usage("patch --os linux needs --pm dnf, yum, apt or zypper");
+            var kit = Opt("--out") ?? $"patch_{po.Os.ToLowerInvariant()}{(po.PackageManager.Length > 0 ? "_" + po.PackageManager : "")}";
+            var plan = PatchPlanner.Plan(po);
+            Directory.CreateDirectory(kit);
+            var csv = Path.Combine(kit, "patch_plan.csv");
+            File.WriteAllText(csv, PatchPlanner.Csv(plan), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(kit, "RUNBOOK.md"), PatchPlanner.Runbook(po, plan, "patch_plan.csv"), new UTF8Encoding(false));
+            Console.WriteLine($"{csv}\t{plan.Count} steps");
+            Console.WriteLine($"{Path.Combine(kit, "RUNBOOK.md")}");
+            if (a.FirstOrDefault(x => x.StartsWith('-') && x is not ("--prod" or "--aix-strict" or "--no-verbose" or "--timeout")) is { } badPatch) return Usage("unknown option: " + badPatch);
+            // the scripts come from the plan exactly as `generate` makes them from any rules file
+            var timeoutArg = Opt("--timeout") ?? "3600";
+            a.InsertRange(0, new[] { csv, "--all", "--check", "--stop-on-fail", "--out", kit, "--timeout", timeoutArg });
+            cmd = "generate";
+            goto case "generate";
         }
 
         case "validate":

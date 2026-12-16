@@ -53,7 +53,7 @@ dotnet tests\ScriptIX.ImportTests\bin\Release\net8.0\ScriptIX.ImportTests.dll
 
 It prints the number of checks and exits with 1 when one fails. `tests/shell/t32_imported_patterns.py` runs the same patterns through `grep -E` under `dash`.
 
-**AIX.** The suite cannot run AIX itself. Before claiming support for an AIX release, follow [tests/aix/AIX_VALIDATION_PLAN.md](../tests/aix/AIX_VALIDATION_PLAN.md) on that release.
+**AIX.** The suite cannot run AIX itself. Before claiming support for an AIX release, follow [tests/aix/AIX_VALIDATION_PLAN.md](https://github.com/AdhX56/ScriptIX/blob/main/tests/aix/AIX_VALIDATION_PLAN.md) on that release.
 
 ## 3. Release files
 
@@ -65,7 +65,7 @@ The script reads the version from `src\ScriptIX.App\ScriptIX.App.csproj`, publis
 
 | File | Description |
 |---|---|
-| `ScriptIX-<version>-setup-win-x64.exe` | Installer, built from [installer/ScriptIX.iss](../installer/ScriptIX.iss) |
+| `ScriptIX-<version>-setup-win-x64.exe` | Installer, built from [installer/ScriptIX.iss](https://github.com/AdhX56/ScriptIX/blob/main/installer/ScriptIX.iss) |
 | `ScriptIX-<version>-portable-win-x64.zip` | Portable edition, with `portable.txt`, the guide and the samples |
 | `SHA256SUMS.txt` | SHA-256 of both |
 
@@ -80,7 +80,7 @@ dist\scriptix-cli.exe package --out out\packages
 ## 4. Before publishing a release
 
 1. Update the version in every project file (`<Version>` in the three `.csproj` files).
-2. Update [CHANGELOG.md](../CHANGELOG.md), [the change report](engineering/CHANGE_REPORT.md) and [the test report](engineering/TEST_REPORT.md).
+2. Update [CHANGELOG.md](https://github.com/AdhX56/ScriptIX/blob/main/CHANGELOG.md), [the change report](engineering/CHANGE_REPORT.md) and [the test report](engineering/TEST_REPORT.md).
 3. After a change to [GUIDE.md](GUIDE.md), regenerate the in-app guide: `powershell -File docs\make-guide.ps1`.
 4. Run `python tools/make_release_manifest.py`. It writes `out/RELEASE_MANIFEST.json` and fails when two places disagree about the version.
 5. Build, run the import tests and the full shell suite, build the release files, and install the setup once on a clean machine.

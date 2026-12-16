@@ -453,6 +453,110 @@ foreach (var (cmd, changes) in new (string, bool)[]
     Eq("rebuild keeps real newlines", ComplianceImporter.Rebuild(new() { new("a", false), new("b", false) }, null, out _), "a\nb");
 }
 
+// fleet dashboard: three servers, two runs each for two of them, drift, a stale one, a stray file
+Case("dashboard", () =>
+{
+    var root = Path.Combine(Path.GetTempPath(), "sx-dash-" + Guid.NewGuid().ToString("N"));
+    const string head = "\"schema_version\",\"seq\",\"id\",\"title\",\"severity\",\"time\",\"result\",\"detail\",\"rc\",\"seconds\",\"command\",\"expected\",\"output\",\"mode\",\"os\",\"timeout\",\"shell\"\n";
+    void Run(string host, string stamp, params (string Id, string Res, string Sev)[] rules)
+    {
+        var dir = Path.Combine(root, host, $"scriptix_check_{host}_{stamp}");
+        Directory.CreateDirectory(dir);
+        var body = string.Concat(rules.Select((r, i) => $"\"3\",\"{i + 1}\",\"{r.Id}\",\"Rule <{r.Id}>\",\"{r.Sev}\",\"10:00:00\",\"{r.Res}\",\"\",\"0\",\"0\",\"true\",\"\",\"\",\"rc0\",\"any\",\"0\",\"sh\"\n"));
+        File.WriteAllText(Path.Combine(dir, $"results_{host}_{stamp}.csv"), head + body);
+    }
+    try
+    {
+        Run("aix01", "20261201_100000", ("R1", "PASS", "high"), ("R2", "PASS", "medium"), ("R3", "FAIL", "low"));
+        Run("aix01", "20261215_100000", ("R1", "FAIL", "high"), ("R2", "PASS", "medium"), ("R3", "PASS", "low"));
+        Run("lnx01", "20261214_100000", ("R1", "FAIL", "high"), ("R2", "PASS", "medium"), ("R4", "SKIPPED", "low"));
+        Run("old01", "20261101_100000", ("R1", "PASS", "high"));
+        File.WriteAllText(Path.Combine(root, "results_bad.csv"), "x");
+        var m = FleetDashboard.Build(new[] { root, root }, "Test <fleet>", 7, new DateTime(2026, 12, 16, 12, 0, 0));
+        Check("dashboard hosts", m.Hosts.Count == 3, m.Hosts.Count.ToString());
+        Check("dashboard runs deduplicated", m.Hosts.Sum(h => h.Runs.Count) == 4);
+        Check("dashboard worst first", m.Hosts[0].Host == "lnx01", m.Hosts[0].Host);
+        Check("dashboard host score", m.Hosts.First(h => h.Host == "aix01").Latest.Score == 66.7);
+        Check("dashboard skipped ignored in score", m.Hosts.First(h => h.Host == "lnx01").Latest.Score == 50);
+        Check("dashboard fleet score", m.FleetScore == 66.7, m.FleetScore?.ToString() ?? "null");   // 4 passed / 6 decided
+        Check("dashboard stale", m.Hosts.Single(h => h.Stale).Host == "old01");
+        Check("dashboard drift", m.Drift.Count == 2 && m.Drift[0].Id == "R1" && m.Drift[0].Before == "PASS" && m.Drift[0].Now == "FAIL");
+        Check("dashboard top failure", m.TopFailures.Count == 1 && m.TopFailures[0].Id == "R1" && m.TopFailures[0].Hosts.Count == 2);
+        Check("dashboard stray file listed", m.Skipped.Count == 1 && m.Skipped[0].Contains("results_bad.csv"));
+        var html = FleetDashboard.Html(m);
+        Check("dashboard html escapes", html.Contains("Rule &lt;R1&gt;") && html.Contains("Test &lt;fleet&gt;") && !html.Contains("Rule <R1>"));
+        Check("dashboard html self-contained", !html.Contains("http://") && !html.Contains("https://") && !html.Contains("<link") && !html.Contains(" src="));
+        Check("dashboard sparkline", html.Contains("<polyline"));
+        var json = System.Text.Json.JsonDocument.Parse(FleetDashboard.Json(m)).RootElement;
+        Check("dashboard json", json.GetProperty("fleet").GetProperty("hosts").GetInt32() == 3 && json.GetProperty("drift").GetArrayLength() == 2);
+        var empty = FleetDashboard.Build(new[] { Path.Combine(root, "aix01", "nothing-here-" + Guid.NewGuid().ToString("N")[..4]) is var e && Directory.CreateDirectory(e) != null ? e : e });
+        Check("dashboard empty", empty.Hosts.Count == 0 && empty.FleetScore == null && FleetDashboard.Html(empty).Contains("No results files were found"));
+    }
+    finally { Directory.Delete(root, true); }
+});
+
+// patch planner: valid kits round-trip through the rules importer; unsafe input is refused
+Case("patch planner", () =>
+{
+    foreach (var pm in new[] { "dnf", "yum", "apt", "zypper" })
+    {
+        var plan = PatchPlanner.Plan(new PatchOptions("linux", pm, "security", Reboot: "if-needed"));
+        var rep = RuleImporter.FromCsv(PatchPlanner.Csv(plan), "patch.csv");
+        Check($"patch {pm}: every step imports", rep.Rules.Count == plan.Count && rep.Rules.All(r => r.Remediation.Length > 0), rep.ToText());
+        Check($"patch {pm}: commands survive the CSV", rep.Rules.Select(r => r.Remediation).SequenceEqual(plan.Select(r => r.Fix)));
+        Check($"patch {pm}: prechecks first", plan[0].Id == "PATCH-LNX-01" && plan[1].Id == "PATCH-LNX-02");
+        Check($"patch {pm}: no blocking problems", !Validator.Blocking(ScriptBuilder.ApplyItems(rep.Rules)).Any(), string.Join("; ", Validator.Blocking(ScriptBuilder.ApplyItems(rep.Rules))));
+    }
+    Check("patch dnf: undo uses the recorded transaction", PatchPlanner.Plan(new PatchOptions("linux", "dnf")).Any(r => r.Undo.Contains("history undo") && r.Fix.Contains("/var/lib/scriptix/patch_txn")));
+    Check("patch apt: no fake undo", PatchPlanner.Plan(new PatchOptions("linux", "apt")).All(r => r.Undo.Length == 0));
+    var aix = PatchPlanner.Plan(new PatchOptions("aix", Source: "/mnt/lpp/73", Level: "7300-03-01-2446", Ifixes: new[] { "/tmp/IJ1s1a.1.epkg.Z", "/tmp/x.epkg.Z=IJ2s2b" }, AltDisk: "hdisk1"));
+    Check("patch aix: ifix labels", aix.Any(r => r.Undo == "emgr -r -L IJ1s1a") && aix.Any(r => r.Undo == "emgr -r -L IJ2s2b"));
+    Check("patch aix: clone before the update", aix.FindIndex(r => r.Id == "PATCH-AIX-05") < aix.FindIndex(r => r.Id == "PATCH-AIX-11"));
+    Check("patch aix: re-runnable", aix.Single(r => r.Id == "PATCH-AIX-11").Fix.StartsWith("oslevel -s | grep -q") && aix.Where(r => r.Id.StartsWith("PATCH-AIX-IF-")).All(r => r.Fix.StartsWith("emgr -l -L")));
+    Check("patch aix: verify and reboot last", aix[^2].Id == "PATCH-AIX-90" && aix[^1].Id == "PATCH-AIX-95");
+    var aixRep = RuleImporter.FromCsv(PatchPlanner.Csv(aix), "p.csv");
+    Check("patch aix: imports", aixRep.Rules.Count == aix.Count && aixRep.Rules.All(r => r.Target == OsTarget.AIX));
+    void Bad(string name, PatchOptions o) { try { PatchPlanner.Plan(o); Check(name, false, "accepted"); } catch (ArgumentException) { Check(name, true); } }
+    Bad("patch refuses shell characters in --source", new PatchOptions("aix", Source: "/x;rm -rf /", Level: "7300-01-01"));
+    Bad("patch refuses shell characters in --ifix", new PatchOptions("aix", Ifixes: new[] { "/tmp/a$(id).epkg.Z" }));
+    Bad("patch refuses a bad label", new PatchOptions("aix", Ifixes: new[] { "/tmp/a.epkg.Z=x y" }));
+    Bad("patch refuses --source without --level", new PatchOptions("aix", Source: "/mnt/x"));
+    Bad("patch refuses a bad --alt-disk", new PatchOptions("aix", Ifixes: new[] { "/tmp/a.epkg.Z" }, AltDisk: "/dev/sda"));
+    Bad("patch refuses an unknown package manager", new PatchOptions("linux", "pacman"));
+    Bad("patch refuses AIX options on Linux", new PatchOptions("linux", "dnf", Ifixes: new[] { "/tmp/a.epkg.Z" }));
+    Bad("patch refuses an unknown os", new PatchOptions("solaris"));
+    var rb = PatchPlanner.Runbook(new PatchOptions("linux", "apt"), PatchPlanner.Plan(new PatchOptions("linux", "apt")), "patch_plan.csv");
+    Check("patch runbook: waves, approval, rollback", rb.Contains("## Waves") && rb.Contains("scriptix-cli approve") && rb.Contains("no transaction undo"));
+});
+
+// approval in C#: written by Approve, read by Verify; refuses the author's key, other scripts and expiry
+Case("approval", () =>
+{
+    var d = Path.Combine(Path.GetTempPath(), "sx-appr-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(d);
+    try
+    {
+        var s = Path.Combine(d, "a.sh"); File.WriteAllText(s, "#!/bin/sh\necho hi\n");
+        ScriptSigner.GenerateKeyPair(Path.Combine(d, "author.key"), Path.Combine(d, "author.pem"));
+        ScriptSigner.GenerateKeyPair(Path.Combine(d, "appr.key"), Path.Combine(d, "appr.pem"));
+        ScriptSigner.Sign(s, Path.Combine(d, "author.key"), signer: "author");
+        var (path, info) = ScriptApproval.Approve(s, Path.Combine(d, "appr.key"), "CHG-1", "Pat Q", TimeSpan.FromHours(2));
+        Check("approval written", File.Exists(path) && info.Ticket == "CHG-1");
+        var v = ScriptApproval.Verify(s, Path.Combine(d, "appr.pem"));
+        Check("approval verifies", v.Approver == "Pat Q" && v.KeyId == info.KeyId);
+        Throws("approval: wrong key", () => ScriptApproval.Verify(s, Path.Combine(d, "author.pem")), "not signed by this key");
+        Throws("approval: expired", () => ScriptApproval.Verify(s, Path.Combine(d, "appr.pem"), nowUtc: DateTime.UtcNow.AddHours(3)), "expired");
+        File.AppendAllText(s, "echo more\n");
+        Throws("approval: script changed", () => ScriptApproval.Verify(s, Path.Combine(d, "appr.pem")), "another script");
+        try { ScriptApproval.Approve(s, Path.Combine(d, "author.key"), "", "me", TimeSpan.FromHours(1)); Check("approval: author key refused", false, "accepted"); }
+        catch (InvalidOperationException e) { Check("approval: author key refused", e.Message.Contains("second person")); }
+        try { ScriptApproval.Approve(s, Path.Combine(d, "appr.key"), "CHG 1;x", "me", TimeSpan.FromHours(1)); Check("approval: bad ticket refused", false, "accepted"); }
+        catch (ArgumentException) { Check("approval: bad ticket refused", true); }
+        Check("approval validity parsing", ScriptApproval.ParseValidity("90m") == TimeSpan.FromMinutes(90) && ScriptApproval.ParseValidity("3d") == TimeSpan.FromDays(3) && ScriptApproval.ParseValidity("8") == TimeSpan.FromHours(8));
+    }
+    finally { Directory.Delete(d, true); }
+});
+
 Console.WriteLine($"{checks} checks, {failures.Count} failed");
 foreach (var f in failures) Console.WriteLine("FAIL " + f);
 return failures.Count == 0 ? 0 : 1;

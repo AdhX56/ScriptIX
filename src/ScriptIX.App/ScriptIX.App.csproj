@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ScriptIX.App</RootNamespace>
     <AssemblyName>ScriptIX</AssemblyName>
-    <Version>2.9.8</Version>
+    <Version>2.10.0</Version>
     <Product>ScriptIX</Product>
     <Description>Shell script maker and server automation for AIX, Linux and UNIX</Description>
     <Deterministic>true</Deterministic>

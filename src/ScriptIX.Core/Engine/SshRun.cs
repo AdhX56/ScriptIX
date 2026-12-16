@@ -174,7 +174,7 @@ public static class SshRun
         for (int i = 0; i < tokens.Length; i++)
         {
             var token = tokens[i];
-            if (token is "--dry-run" or "--stop-on-fail" or "-y" or "--yes" or "--no-snapshot" or "-v" or "--verbose" or "-q" or "--quiet" or "--no-syslog" or "--preflight" or "--debug" or "--allow-unsigned" or "--require-signature" or "--verify-signature")
+            if (token is "--dry-run" or "--stop-on-fail" or "-y" or "--yes" or "--no-snapshot" or "-v" or "--verbose" or "-q" or "--quiet" or "--no-syslog" or "--preflight" or "--debug" or "--allow-unsigned" or "--require-signature" or "--require-approval" or "--verify-signature")
             {
                 result.Add(token);
                 continue;
@@ -267,7 +267,7 @@ public static class SshRun
                 result.Add(token);
                 continue;
             }
-            throw new FormatException($"Unsupported SSH script argument '{token}'. Allowed: --dry-run, --stop-on-fail, --allow-unsigned, --require-signature, --verify-signature, --verbose/-v, --quiet/-q, --ticket REF, --no-syslog, --preflight, --debug, --window HH:MM-HH:MM, --no-snapshot (requires two exact YES confirmations on target), --rollback fail|health|off, --collect DEST (with --collect-files, --collect-dir, --collect-group, --collect-key, --collect-port, --collect-known-hosts, --collect-when, --collect-allow-unverified), -y/--yes, --only IDs, --skip IDs and --timeout seconds.");
+            throw new FormatException($"Unsupported SSH script argument '{token}'. Allowed: --dry-run, --stop-on-fail, --allow-unsigned, --require-signature, --require-approval, --verify-signature, --verbose/-v, --quiet/-q, --ticket REF, --no-syslog, --preflight, --debug, --window HH:MM-HH:MM, --no-snapshot (requires two exact YES confirmations on target), --rollback fail|health|off, --collect DEST (with --collect-files, --collect-dir, --collect-group, --collect-key, --collect-port, --collect-known-hosts, --collect-when, --collect-allow-unverified), -y/--yes, --only IDs, --skip IDs and --timeout seconds.");
         }
         return string.Join(" ", result);
     }

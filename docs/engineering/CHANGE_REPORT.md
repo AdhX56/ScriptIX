@@ -1,6 +1,62 @@
+# ScriptIX 2.10.0 change report
+
+Last updated: 2026-12-16
+
+## Summary
+
+2.10.0 adds what larger AIX and Linux estates need around the scripts: a fleet view, a second person's approval before production changes, and a guided way to patch. It also ships `scriptix-cli` for Linux and macOS. Existing scripts, options and file formats are unchanged; everything new is opt-in.
+
+## What changed and why
+
+| Area | Change | Why |
+|---|---|---|
+| Fleet dashboard | `FleetDashboard` builds a model (per-server runs, drift between the last two runs of the same kind, most common failures, stale servers) and renders a self-contained HTML page or JSON. CLI `dashboard`; app button on Results. | Results already reach a collector; nobody could see the fleet on one page or what regressed. |
+| Four-eyes approval | `runtime.sh`: `approval_check`, Gate 2b after the signature gate, preflight line, options `--require-approval`, `--approval`, `--approver-keys`, policy file `/etc/scriptix/require_approval`. `ScriptApproval` (C#) writes and verifies the same format. `scriptix.sh` (installed command) requires a verified signature whenever approval is required. | Change processes need proof that someone other than the author approved this exact change. A signature only proves authorship. |
+| Approval format | A signed statement `scriptix-approval 1` with the script's SHA-256, ticket, approver and an expiry in UTC; the `#` lines are notes. Ticket and expiry are inside the signed part, so they cannot be edited. Expiry is compared as date and time apart (12-digit numbers overflow 32-bit shells). | Header lines of `.sig` files are not signed; the approval's facts had to be. |
+| Separation of duties | The approver's key must differ from the key that verified the script's signature; approver keys have their own folder; under the policy file `--approver-keys` is ignored and `--allow-unsigned` has no effect. | An author must not be able to approve their own change, or point the server at their own approver key. |
+| Patch kits | `PatchPlanner` turns options into ordinary ScriptIX rules (CSV) and a runbook; the CLI `patch` command generates the scripts through the normal `generate` path with `--all --check --stop-on-fail`. | Patch scripts then get the same snapshots, audit, signatures, approval and windows as every other script, and the plan stays reviewable. |
+| Linux and macOS CLI | `tools/build-release.ps1` publishes `scriptix-cli` for linux-x64, linux-arm64, osx-x64 and osx-arm64; `tools/make_tarball.py` packs them with POSIX modes. | Automation hosts and pipelines are mostly Linux; the CLI already ran there but was never shipped. |
+| Documentation | README positioning and comparison; GitHub Pages configuration; reference sections 8b to 8d; guide section 18a; install section for the CLI. | |
+
+## Files changed
+
+| File | Change |
+|---|---|
+| `src/ScriptIX.Core/Reporting/FleetDashboard.cs` | New: dashboard model, HTML and JSON |
+| `src/ScriptIX.Core/Engine/ScriptApproval.cs` | New: approve and verify |
+| `src/ScriptIX.Core/Engine/PatchPlanner.cs` | New: patch plans and runbook |
+| `src/ScriptIX.Core/Engine/runtime.sh` | Approval check, gate, preflight line, options and help |
+| `src/ScriptIX.Core/Packaging/scriptix.sh` | `apply` requires a verified signature when approval is required |
+| `src/ScriptIX.Core/Engine/SshRun.cs` | `--require-approval` accepted as a run argument |
+| `src/ScriptIX.Core/ViewModels/ResultsViewModel.cs` | Fleet dashboard command |
+| `src/ScriptIX.App/Views/ResultsView.xaml` | Fleet dashboard button |
+| `src/ScriptIX.Cli/Program.cs` | `dashboard`, `approve`, `verify-approval`, `patch` |
+| `tools/build-release.ps1` | Linux and macOS CLI archives |
+| `tools/make_tarball.py` | New: tar.gz with POSIX permissions |
+| `tests/shell/t33_four_eyes_approval.py` | New: 22 checks per shell, including the Linux CLI round trip |
+| `tests/ScriptIX.ImportTests/Program.cs` | Dashboard, patch planner and approval tests |
+| `docs/_config.yml` | New: documentation site |
+| `docs/index.md` | New: documentation site home |
+| `docs/engineering/index.md` | New: section page |
+| `README.md` | Positioning, comparison, new features |
+| `CHANGELOG.md` | 2.10.0 |
+
+Version 2.10.0 in `Models.cs`, the three project files, `app.manifest`, `installer/ScriptIX.iss` and `tests/aix/preflight.ksh`.
+
+## Verification
+
+See [TEST_REPORT.md](TEST_REPORT.md), round of 2026-12-16.
+
+## Known limits
+
+- Nothing in this release was run on AIX. The AIX patch commands follow IBM's documented usage; the approval check uses only `sed`, `tr`, `cut`, `date -u` and `openssl`, as the signature check already does.
+- The app's SSH runs do not carry `.sig` or `.approval` files; for approved production runs, deliver with packages or the hand-off folder.
+- `apt` and `zypper` kits have no undo; the runbook says so and asks for a snapshot.
+
+---
+
 # ScriptIX 2.9.8 change report
 
-Last updated: 2026-12-15
 
 ## Summary
 

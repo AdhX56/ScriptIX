@@ -475,13 +475,18 @@ do_apply() {
   ap_s=2
   # Signatures are off by default: checked only when the server requires them, or --require-signature is given.
   case " $* " in *" --require-signature "*) ap_rq=1 ;; *) ap_rq='' ;; esac
-  if [ -n "$ap_rq" ] || [ -e /etc/scriptix/require_signed ]; then ext_sig "$ap_f"; ap_s=$?; fi
-  if [ "$ap_s" = 2 ] && [ -n "$ap_rq" ] && [ -z "$ap_un" ] && [ ! -e /etc/scriptix/require_signed ]; then
-    die "$ap_n cannot be verified (no SCRIPT.sig, no openssl, or no trusted key in /etc/scriptix/trusted_keys) and --require-signature was given. Not run." 3
+  # four-eyes approval is checked by the script itself, which is only trustworthy once its signature verified here
+  ap_pol=''
+  if [ -e /etc/scriptix/require_signed ] || [ -e /etc/scriptix/require_approval ]; then ap_pol=1; fi
+  case " $* " in *" --require-approval "*) ap_rq=1; ap_un='' ;; esac
+  [ -e /etc/scriptix/require_approval ] && ap_un=''
+  if [ -n "$ap_rq" ] || [ -n "$ap_pol" ]; then ext_sig "$ap_f"; ap_s=$?; fi
+  if [ "$ap_s" = 2 ] && [ -n "$ap_rq" ] && [ -z "$ap_un" ] && [ -z "$ap_pol" ]; then
+    die "$ap_n cannot be verified (no SCRIPT.sig, no openssl, or no trusted key in /etc/scriptix/trusted_keys) and $(case " $* " in *" --require-signature "*) echo --require-signature ;; *) echo --require-approval ;; esac) was given. Not run." 3
   fi
   if [ "$ap_s" = 1 ]; then die "$ap_n has a signature that does NOT verify against /etc/scriptix/trusted_keys: it was changed or signed by another key. Not run." 3; fi
-  if [ "$ap_s" = 2 ] && [ -e /etc/scriptix/require_signed ]; then
-    die "$ap_n cannot be verified and /etc/scriptix/require_signed is set on this server: every modifying run needs a valid signature. Not run." 3
+  if [ "$ap_s" = 2 ] && [ -n "$ap_pol" ]; then
+    die "$ap_n cannot be verified and /etc/scriptix/require_signed or /etc/scriptix/require_approval is set on this server: every modifying run needs a valid signature. Not run." 3
   fi
   sh "$ap_f" --verify >/dev/null 2>&1 || die "$ap_n was changed, or it cannot be verified. Not run. See: scriptix verify" 3
   mkdir -p "$STATE/runs/$ap_n" && cd "$STATE/runs/$ap_n" || exit 3

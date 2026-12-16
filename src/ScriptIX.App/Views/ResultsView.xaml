@@ -14,6 +14,7 @@
 
     <DockPanel Margin="0,0,0,16">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Content="Fleet dashboard…" Command="{Binding DashboardCommand}" ToolTip="One page for many servers: compliance per server, trend, what changed since the last run and the most common failures, from a folder of results"/>
         <Button Content="Compare…" Command="{Binding CompareCommand}" ToolTip="Show what changed since an older run"/>
         <Button Content="Report details…" Command="{Binding Details.OpenCommand}" ToolTip="Names, logo, pictures and notes for the report"/>
         <Button Content="Send copies…" Command="{Binding Delivery.OpenCommand}" ToolTip="Where the servers send verified copies of the reports and logs, and whether the last delivery worked"/>

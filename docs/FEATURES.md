@@ -385,10 +385,28 @@ scriptix-cli compare NOW BEFORE
 scriptix-cli cvss VECTOR
 scriptix-cli package [SCRIPT.sh...] [--content FILE.xml] [--type deb,rpm,aixrpm,aix] [--out DIR]
 scriptix-cli matrix RESULTS... [--out F.csv]
+scriptix-cli dashboard DIR|RESULTS... [--out F.html] [--json F.json] [--title T] [--stale-days N] [--fail-under PCT]
+scriptix-cli patch --os linux --pm dnf|yum|apt|zypper [--scope security|all] [--reboot never|if-needed] [--out DIR]
+scriptix-cli patch --os aix [--source DIR --level LEVEL] [--ifix FILE[=LABEL]]... [--alt-disk hdiskN] [--out DIR]
+scriptix-cli keygen | sign | verify-sig | approve | verify-approval
 scriptix-cli version
 ```
 
 Commands that read SCAP content also take `--tailoring FILE`, `--set NAME=VALUE` and `--benchmark ID`.
+
+`scriptix-cli` runs on Windows, Linux (x64, arm64) and macOS (Intel, Apple silicon); the release has a self-contained archive for each.
+
+## Patching
+
+`scriptix-cli patch` writes a patch kit: the plan as an editable rules file, a runbook, a read-only preview script, the apply script and, where the platform can undo, an undo script. Linux: `dnf`, `yum`, `apt` or `zypper`, security fixes only or all updates; the `dnf`/`yum` undo rolls back exactly the transaction the run made. AIX: technology levels and service packs from an lpp_source or NFS directory, interim fixes with `emgr` (removed again by the undo script), an optional `alt_disk_copy` clone of rootvg as the way back, and `lppchk -v` before and after. Every kit stops at the first failed precheck, skips steps that are already done and ends with a reboot decision. The runbook describes rolling out in waves: preview, sign and approve, one canary, a tenth, the rest, then confirm on the dashboard.
+
+## Fleet dashboard
+
+`scriptix-cli dashboard` (or **Results > Fleet dashboard…** in the app) turns a folder of collected results into one page: compliance per server with a trend line, what changed since each server's previous run, the most common failures across the fleet and the servers that were not scanned recently. The page is self-contained and works offline; `--json` gives the same data to other tools and `--fail-under` makes a scheduled job fail when compliance drops.
+
+## Four-eyes approval
+
+With `--require-approval`, or on servers with `/etc/scriptix/require_approval`, a modifying run needs `SCRIPT.approval` from a second person: `scriptix-cli approve` signs the script's SHA-256, a change ticket, the approver's name and an expiry with the approver's own key. The server checks it against `/etc/scriptix/approver_keys/`, refuses an approval made with the key that signed the script, and records the approver in the audit trail.
 
 ## Safety
 
@@ -410,4 +428,4 @@ samples/            sample_rules.csv, sample_commands.txt
 
 ## License
 
-Apache License, Version 2.0. See [LICENSE](../LICENSE) and [NOTICE](../NOTICE).
+Apache License, Version 2.0. See [LICENSE](https://github.com/AdhX56/ScriptIX/blob/main/LICENSE) and [NOTICE](https://github.com/AdhX56/ScriptIX/blob/main/NOTICE).

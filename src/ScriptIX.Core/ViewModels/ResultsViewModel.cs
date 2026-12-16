@@ -27,6 +27,8 @@ public sealed class ResultsViewModel : ViewModelBase
     public AsyncRelayCommand ExportCommand { get; }
     public RelayCommand CopyHistoryCommand { get; }
     public RelayCommand SaveHistoryCommand { get; }
+    /// <summary>Fleet dashboard from every results file in a folder (for example the collector's), always available.</summary>
+    public AsyncRelayCommand DashboardCommand { get; }
     public ReportDetailsViewModel Details { get; }
     public DeliveryViewModel Delivery { get; }
 
@@ -48,6 +50,21 @@ public sealed class ResultsViewModel : ViewModelBase
         }, () => rows.Count > 0);
         SaveHistoryCommand = new RelayCommand(SaveHistory, () => rows.Count > 0);
         CompareCommand = new AsyncRelayCommand((p, ct) => CompareAsync(p as string, ct), () => rows.Count > 0);
+        DashboardCommand = new AsyncRelayCommand((_, ct) => DashboardAsync(ct));
+    }
+
+    async Task DashboardAsync(CancellationToken ct)
+    {
+        var folder = S.Dialogs.PickFolder("Folder with the servers' results (searched with all its subfolders)");
+        if (folder == null) return;
+        DashboardModel? m = null;
+        if (!await SafeAsync("building the fleet dashboard", async () => m = await Task.Run(() => FleetDashboard.Build(new[] { folder }), ct))) return;
+        if (m!.Hosts.Count == 0) { S.Dialogs.Message("No results files (results_SERVER_DATE_TIME.csv) were found in that folder or its subfolders."); return; }
+        var path = S.Dialogs.PickSavePath("fleet-dashboard.html", "HTML page (*.html)|*.html");
+        if (path == null) return;
+        if (!Safe("saving the fleet dashboard", () => S.Files.WriteAllText(path, FleetDashboard.Html(m)))) return;
+        Status(FormattableString.Invariant($"Fleet dashboard: {m.Hosts.Count} servers, compliance {(m.FleetScore is { } f ? f.ToString("0.#") + "%" : "n/a")}."));
+        Safe("opening the fleet dashboard", () => S.Shell.OpenFile(path));
     }
 
     (XccdfDocument? Doc, XccdfProfile? Profile) Context()

@@ -58,6 +58,7 @@ DRY=0; YES=0; ONLY=''; SKIP=''; UNDO=''; UNDOONLY=''; ACTION=run
 NOSNAP=0; RESTORE=''; CONFHOST=''; ROLLED=0; ROLLBAD=0; SNAPDONE=0; MAN_ID=''; NOSCREEN=0; CW_SIG=0; HEALTHBAD=0
 STOPPED=0; INTERRUPTED=0; FINISHED=0; LOCKED=0; INITEM=0
 SHIP=''; SHIP_N=0; SHIP_KEY=''; SHIP_PORT=''; SHIP_WHEN=always; WINDOW=''; EXARG=''; EXFILE=''; EXDEFAULT=/etc/scriptix/exceptions.conf; NEXC=0; NEXCEXP=0; DEBUG=0; DEBUGF=''; SX_STEP='starting'; SX_STARTED=0; TICKET=''; NOSYSLOG=0; AUDIT=''; SUMMARY=''; T_START=''; MINFREE_MB=100; SIGARG=''; PUBARG=''; ALLOWUNSIGNED=0; REQSIGFLAG=0; SIGDIR=/etc/scriptix/trusted_keys; SIG_STATE=not_checked; REQSIG=/etc/scriptix/require_signed; SIG_SIGNER=''; SIG_CLAIM=''; SIG_DIGEST=''; SIG_KEYID=''; SIG_WHY=''
+APPRARG=''; APPRDIRARG=''; REQAPPRFLAG=0; APPRDIR=/etc/scriptix/approver_keys; REQAPPR=/etc/scriptix/require_approval; APPR_STATE=not_required; APPR_KEYID=''; APPR_NAME=''; APPR_TICKET=''; APPR_WHY=''
 HC_PRE_FAILED=0; HC_PRE_LISTEN=0; HC_PRE_SSHD=0; HC_PRE_SUDO=0; HC_PORT=22; LOCKDIR=''
 CPID=''; WPID=''; HPID=''; RC_T0=0; N=0; NPASS=0; NFAIL=0; NSKIP=0
 OS=$(uname -s 2>/dev/null)
@@ -292,6 +293,13 @@ Usage: sh SCRIPT [options]
                      no trusted key, piped script). Recorded in the audit trail. A signature that is
                      present but WRONG is never overridden. If /etc/scriptix/require_signed exists,
                      EVERY modifying run needs a valid signature and this option is ignored.
+  --require-approval (off by default) four-eyes: refuse to change anything unless SCRIPT.approval, made by a
+                     SECOND person with scriptix-cli approve, matches this exact script, has not expired and
+                     verifies against a key in /etc/scriptix/approver_keys/ other than the key that signed the
+                     script. Implies --require-signature. Servers require it for every run by creating
+                     /etc/scriptix/require_approval; nothing on the command line can turn it off.
+  --approval FILE    approval file (default: the script path plus .approval)
+  --approver-keys DIR approver public keys (default /etc/scriptix/approver_keys; ignored when the server requires approval)
   --undo MANIFEST    restore files and settings recorded in a changes manifest
                      (add --dry-run to preview it, --undo-only ID[,ID] for some rules only)
   --undo-only ID,..  with --undo: put back only the changes made by these rule IDs
@@ -394,6 +402,11 @@ while [ $# -gt 0 ]; do
     --pubkey=*) PUBARG=${1#--pubkey=} ;;
     --allow-unsigned) ALLOWUNSIGNED=1 ;;
     --require-signature) REQSIGFLAG=1 ;;
+    --require-approval) REQAPPRFLAG=1 ;;
+    --approval) [ $# -ge 2 ] || die_usage "--approval needs an approval file"; APPRARG=$2; shift ;;
+    --approval=*) APPRARG=${1#--approval=} ;;
+    --approver-keys) [ $# -ge 2 ] || die_usage "--approver-keys needs a folder"; APPRDIRARG=$2; shift ;;
+    --approver-keys=*) APPRDIRARG=${1#--approver-keys=} ;;
     --confirm-host) [ $# -ge 2 ] || die_usage "--confirm-host needs the host name"; CONFHOST=$2; shift ;;
     --preflight) ACTION=preflight ;;
     --ticket) [ $# -ge 2 ] || die_usage "--ticket needs a change ticket reference"; TICKET=$2; shift ;;
@@ -652,6 +665,73 @@ $sg_k"; done
     SIG_WHY="the signature does not match this script and any trusted key: the script (or its signature) was changed, or it was signed by another key"
   fi
   return 1
+}
+# approval_check : four-eyes control. A second person approves THIS exact script with their own key
+# (scriptix-cli approve), which writes SCRIPT.approval: a signed statement of the script's SHA-256, a ticket,
+# an expiry and the approver's name. Approver keys live in their own folder ($APPRDIR), apart from the
+# authors' keys, and the approver's key must differ from the key that signed the script.
+#   0 approved (APPR_KEYID APPR_NAME APPR_TICKET set)   1 present but invalid, expired or for another script
+#   2 no approval file   3 cannot check here   4 no approver key   5 approver key or folder not trustworthy
+# APPR_WHY holds the reason in words.
+approval_check() {
+  APPR_KEYID=''; APPR_NAME=''; APPR_TICKET=''; APPR_WHY=''
+  if [ ! -f "$SX_SELF" ] || [ ! -r "$SX_SELF" ]; then APPR_WHY='the script was piped in, so there is no file to check'; return 3; fi
+  ap_f=${APPRARG:-$SX_SELF.approval}
+  if [ ! -f "$ap_f" ]; then APPR_WHY="no approval file ($ap_f)"; return 2; fi
+  have openssl || { APPR_WHY='openssl is not installed on this server'; return 3; }
+  ap_dir=$APPRDIR
+  if [ -n "$APPRDIRARG" ]; then
+    if [ -e "$REQAPPR" ] || [ -h "$REQAPPR" ]; then
+      printf '%s\n' "Warning: --approver-keys is ignored because $REQAPPR exists (the server decides who may approve)." >&2
+    else ap_dir=$APPRDIRARG; fi
+  fi
+  [ -d "$ap_dir" ] || { APPR_WHY="no approver key folder ($ap_dir)"; return 4; }
+  ap_p=$(trust_problem "$ap_dir")
+  [ -z "$ap_p" ] || { APPR_WHY="approver key folder $ap_dir: $ap_p"; return 5; }
+  ap_d="${TMPDIR:-/tmp}/scriptix_appr.$$"
+  (umask 077 && mkdir "$ap_d") 2>/dev/null || { APPR_WHY="cannot create $ap_d"; return 3; }
+  # the statement is every line before the signature block that does not start with # ; it alone is signed
+  tr -d '\r' < "$ap_f" | sed -n '/^-----BEGIN SIGNATURE-----$/q; /^#/d; p' > "$ap_d/stmt"
+  tr -d '\r' < "$ap_f" | sed -n '/^-----BEGIN SIGNATURE-----$/,/^-----END SIGNATURE-----$/p' | sed '/^-----/d' | tr -d ' \t\n' | fold -w 64 > "$ap_d/sig.b64"
+  echo >> "$ap_d/sig.b64"
+  ap_v() { sed -n "s/^$1 //p" "$ap_d/stmt" | head -n 1; }
+  if [ "$(head -n 1 "$ap_d/stmt")" != "scriptix-approval 1" ]; then rm -rf "$ap_d"; APPR_WHY="$ap_f is not a ScriptIX approval (version 1)"; return 1; fi
+  if ! openssl base64 -d -in "$ap_d/sig.b64" -out "$ap_d/sig.bin" 2>/dev/null || [ ! -s "$ap_d/sig.bin" ]; then
+    rm -rf "$ap_d"; APPR_WHY="the signature in $ap_f is missing or not valid base64"; return 1
+  fi
+  ap_ok=''; ap_bad=''
+  for ap_k in "$ap_dir"/*.pem; do
+    [ -f "$ap_k" ] || continue
+    ap_p=$(trust_problem "$ap_k")
+    if [ -n "$ap_p" ]; then ap_bad="$ap_k: $ap_p"; continue; fi
+    if openssl dgst -sha256 -verify "$ap_k" -signature "$ap_d/sig.bin" "$ap_d/stmt" >/dev/null 2>&1; then ap_ok=$ap_k; break; fi
+  done
+  if [ -z "$ap_ok" ]; then
+    rm -rf "$ap_d"
+    if [ -n "$ap_bad" ]; then APPR_WHY="approver key not trustworthy: $ap_bad"; return 5; fi
+    ls "$ap_dir"/*.pem >/dev/null 2>&1 || { APPR_WHY="no approver public key in $ap_dir/"; return 4; }
+    APPR_WHY="the approval is not signed by any approver key in $ap_dir (it was changed, or made with another key)"; return 1
+  fi
+  sg_d=$ap_d; APPR_KEYID=$(sig_keyid "$ap_ok")
+  APPR_NAME=$(ap_v approver | tr -cd 'A-Za-z0-9._@ -' | cut -c1-64)
+  APPR_TICKET=$(ap_v ticket | tr -cd 'A-Za-z0-9._#/-' | cut -c1-64)
+  ap_sha=$(ap_v script-sha256 | tr -cd '0-9a-f')
+  ap_exp=$(ap_v expires | tr -cd '0-9')
+  rm -rf "$ap_d"
+  ap_now=$(sha_of "$SX_SELF" 2>/dev/null)
+  [ -n "$ap_now" ] || { APPR_WHY='no SHA-256 tool on this server, so the approved script cannot be matched'; return 3; }
+  [ "$ap_sha" = "$ap_now" ] || { APPR_WHY="the approval is for another script (approved SHA-256 ${ap_sha:-none}, this script $ap_now)"; return 1; }
+  case "$ap_exp" in
+    ????????????)
+      # compared as date and time apart: 12 digits do not fit the 32-bit numbers of older shells
+      ap_n=$(date -u '+%Y%m%d%H%M'); ap_nd=$(printf '%s' "$ap_n" | cut -c1-8); ap_nt=$(printf '%s' "$ap_n" | cut -c9-12)
+      ap_ed=$(printf '%s' "$ap_exp" | cut -c1-8); ap_et=$(printf '%s' "$ap_exp" | cut -c9-12)
+      if [ "$ap_nd" -gt "$ap_ed" ] || { [ "$ap_nd" -eq "$ap_ed" ] && [ "$ap_nt" -gt "$ap_et" ]; }; then
+        APPR_WHY="the approval expired at $(printf '%s' "$ap_exp" | sed 's/^\(....\)\(..\)\(..\)\(..\)\(..\)$/\1-\2-\3 \4:\5/') UTC"; return 1
+      fi ;;
+    *) APPR_WHY='the approval has no valid expiry'; return 1 ;;
+  esac
+  return 0
 }
 do_verifysig() {
   sig_check; vs_rc=$?
@@ -1080,6 +1160,7 @@ do_preflight() {
     2) pf_line WARN "script integrity" "only the weak POSIX cksum matches; no SHA-256 tool on this server" ;;
     *) pf_line WARN "script integrity" "cannot be checked here (script piped in, or no checksum tool)" ;;
   esac
+  if [ -e "$REQAPPR" ] || [ -h "$REQAPPR" ] || [ "$REQAPPRFLAG" = 1 ]; then REQSIGFLAG=1; fi   # four-eyes needs the author's signature
   if [ "$gate_req" = 1 ] || [ "$REQSIGFLAG" = 1 ]; then sig_check; pf_s=$?; else pf_s=9; fi
   case "$pf_s" in
     9) pf_line PASS "script signature" "not required (off by default; --require-signature or $REQSIG turns it on)" ;;
@@ -1088,6 +1169,14 @@ do_preflight() {
     *) if [ "$ALLOWUNSIGNED" = 0 ]; then pf_line FAIL "script signature" "$SIG_WHY: a signature is required here and this run would be refused (or add --allow-unsigned, which is audited)"
        else pf_line WARN "script signature" "$SIG_WHY: origin of this script cannot be proven"; fi ;;
   esac
+  if [ -e "$REQAPPR" ] || [ -h "$REQAPPR" ] || [ "$REQAPPRFLAG" = 1 ]; then
+    approval_check; pf_a=$?
+    if [ "$pf_a" = 0 ] && [ -n "$SIG_KEYID" ] && [ "$APPR_KEYID" = "$SIG_KEYID" ]; then pf_a=1; APPR_WHY="approved with the author's own key ($SIG_KEYID)"; fi
+    if [ "$pf_a" = 0 ]; then pf_line PASS "approval" "approved by ${APPR_NAME:-unknown} (key id $APPR_KEYID)${APPR_TICKET:+ for $APPR_TICKET}"
+    else pf_line FAIL "approval" "$APPR_WHY: a second person's approval is required here and this run would be refused"; fi
+  else
+    pf_line PASS "approval" "not required (off by default; --require-approval or $REQAPPR turns it on)"
+  fi
   pf_d=$(pwd)
   if [ -w "$pf_d" ]; then pf_line PASS "output folder" "$pf_d is writable"; else pf_line FAIL "output folder" "$pf_d is not writable; cd somewhere you can write"; fi
   pf_m=$(free_mb "$pf_d")
@@ -3126,6 +3215,18 @@ if [ -e "$REQSIG" ] || [ -h "$REQSIG" ]; then
     cleanup; rm -rf "$OUT"; exit 3
   fi
 fi
+gate_appr=0
+if [ -e "$REQAPPR" ] || [ -h "$REQAPPR" ]; then
+  gate_appr=1
+  gate_rp=$(trust_problem "$REQAPPR")
+  if [ -n "$gate_rp" ] && [ "$DRY" = 0 ] && [ "$READONLY" = 0 ]; then
+    err "REFUSED: the policy file $REQAPPR cannot be trusted: $gate_rp. No changes were made."
+    audit "refused reason=\"policy file: $gate_rp\""
+    cleanup; rm -rf "$OUT"; exit 3
+  fi
+fi
+# four-eyes needs to know who wrote the script, so an approval requirement is also a signature requirement
+if [ "$gate_appr" = 1 ] || [ "$REQAPPRFLAG" = 1 ]; then REQSIGFLAG=1; ALLOWUNSIGNED=0; fi
 if [ "$DRY" = 0 ] && { [ "$PROD" = 1 ] || [ "$gate_req" = 1 ] || [ "$REQSIGFLAG" = 1 ]; } && [ "$READONLY" = 0 ]; then
   # Gate 2: signatures are OFF by default. The script must be signed by a trusted key only when --require-signature
   # is given or the administrator created $REQSIG. --prod always still requires the script to match its SHA-256.
@@ -3149,6 +3250,27 @@ if [ "$DRY" = 0 ] && { [ "$PROD" = 1 ] || [ "$gate_req" = 1 ] || [ "$REQSIGFLAG"
          cleanup; rm -rf "$OUT"; exit 3
        fi ;;
   esac
+  if [ "$gate_appr" = 1 ] || [ "$REQAPPRFLAG" = 1 ]; then
+    # Gate 2b: four-eyes approval
+    approval_check; gate_a=$?
+    if [ "$gate_a" = 0 ] && [ "$APPR_KEYID" = "$SIG_KEYID" ]; then
+      gate_a=1; APPR_WHY="the approval was made with the same key that signed the script (key id $SIG_KEYID): a second person must approve"
+    fi
+    if [ "$gate_a" = 0 ] && [ -n "$TICKET" ] && [ -n "$APPR_TICKET" ] && [ "$TICKET" != "$APPR_TICKET" ]; then
+      gate_a=1; APPR_WHY="the approval is for ticket $APPR_TICKET, not $TICKET"
+    fi
+    if [ "$gate_a" = 0 ]; then
+      APPR_STATE=approved
+      [ -n "$TICKET" ] || TICKET=$APPR_TICKET
+      audit "approval_verified keyid=$APPR_KEYID approver=${APPR_NAME:-unknown} ticket=${APPR_TICKET:--} author_keyid=$SIG_KEYID"
+      msg "Approved by ${APPR_NAME:-unknown} (key id $APPR_KEYID)${APPR_TICKET:+ for $APPR_TICKET}."
+    else
+      err "REFUSED: $APPR_WHY. A second person's approval is required (--require-approval or $REQAPPR). No changes were made."
+      [ "$gate_a" = 2 ] && err "Ask an approver to run: scriptix-cli approve $(basename "$SX_SELF") --key APPROVER.key --ticket CHG... and copy $(basename "$SX_SELF").approval next to the script."
+      audit "refused reason=\"approval: $APPR_WHY\""
+      cleanup; rm -rf "$OUT"; exit 3
+    fi
+  fi
   integrity_check; gate_i=$?
   case "$gate_i" in
     1) err "REFUSED: this script was changed after ScriptIX generated it (--verify shows the details). No changes were made."

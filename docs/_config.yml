@@ -1,0 +1,41 @@
+# GitHub Pages site for ScriptIX, built from this folder (Settings > Pages > Deploy from a branch: main, /docs).
+title: ScriptIX
+description: Configuration, compliance and patching for AIX, Linux and UNIX fleets. No agent, no Python, no bash on the target.
+url: https://adhx56.github.io
+baseurl: /ScriptIX
+remote_theme: just-the-docs/just-the-docs@v0.10.1
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+  - jekyll-optional-front-matter
+  - jekyll-titles-from-headings
+  - jekyll-seo-tag
+relative_links:
+  enabled: true
+  collections: false
+titles_from_headings:
+  enabled: true
+  strip_title: false
+logo: /images/logo.png
+color_scheme: light
+search_enabled: true
+heading_anchors: true
+aux_links:
+  GitHub: https://github.com/AdhX56/ScriptIX
+  Download: https://github.com/AdhX56/ScriptIX/releases/latest
+aux_links_new_tab: true
+back_to_top: true
+footer_content: "ScriptIX is released under the Apache License 2.0."
+gh_edit_link: true
+gh_edit_repository: https://github.com/AdhX56/ScriptIX
+gh_edit_branch: main
+gh_edit_source: docs
+gh_edit_view_mode: tree
+exclude:
+  - make-guide.ps1
+  - guide.html
+defaults:
+  - scope: { path: "" }
+    values: { layout: default }
+  - scope: { path: "engineering" }
+    values: { parent: Engineering }

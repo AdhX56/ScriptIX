@@ -5,13 +5,21 @@
 <h1 align="center">ScriptIX</h1>
 
 <p align="center">
-  Shell script maker and server automation for AIX, Linux and UNIX
+  Configuration, compliance and patching for AIX, Linux and UNIX fleets.<br>
+  No agent, no Python, no bash on the target: one POSIX <code>sh</code> script that runs on AIX 4.1 through 7.3.
 </p>
 
 <p align="center">
   <a href="https://github.com/AdhX56/ScriptIX/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/AdhX56/ScriptIX"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/AdhX56/ScriptIX"></a>
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20AIX%20%7C%20Linux%20%7C%20UNIX-informational">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20AIX%20%7C%20UNIX-informational">
+</p>
+
+<p align="center">
+  <a href="https://adhx56.github.io/ScriptIX/">Documentation</a> ·
+  <a href="https://github.com/AdhX56/ScriptIX/releases/latest">Download</a> ·
+  <a href="docs/GUIDE.md">User guide</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center">
@@ -21,6 +29,20 @@
 ScriptIX turns the commands you would type by hand, a CIS benchmark, a compliance scan report or SCAP content into one verified POSIX `sh` script, runs it on one server or a fleet, and reports the result. The same script runs unchanged on AIX 4.1 through 7.3, current Linux distributions, Solaris, HP-UX and the BSDs, with nothing installed on the target.
 
 Every generated script verifies its own integrity, previews changes, asks before it acts, snapshots the configuration, logs each command and rolls back on failure.
+
+### Why ScriptIX
+
+Most automation tools assume a modern Linux target: Python on the server, an agent, or bash. AIX estates, older UNIX systems and locked-down production servers often have none of these, and change control there needs evidence, approvals and a way back. ScriptIX is built for that environment.
+
+| | ScriptIX | Agent-based or Python-based tools |
+|---|---|---|
+| On the target | Nothing to install. POSIX `sh` and standard tools, AIX ksh88-safe | An agent, or Python of a supported version |
+| AIX coverage | AIX 4.1 to 7.3; native `chsec`, `chuser`, `no -p`, SRC, `installp`, `emgr` | Usually recent AIX only, through extra modules |
+| No network path to the server | Hand-off folder, console paste blocks, one-time download | Requires SSH or an agent connection |
+| Change control | Snapshot and automatic rollback, signatures, four-eyes approval, change windows, tickets, audit trail | Varies; usually built separately |
+| Compliance evidence | CIS PDF and SCAP import, OVAL without `oscap`, reports in PDF, Word, Excel, XCCDF and ARF | Separate scanner and reporting tools |
+
+ScriptIX works alongside configuration-management tools: they manage the systems they can reach, and ScriptIX covers the rest with the same discipline.
 
 ## Contents
 
@@ -52,7 +74,8 @@ ScriptIX has two components that share one script engine, so a result is identic
 
 | Component | Runs on | Purpose |
 |---|---|---|
-| ScriptIX for Windows (`ScriptIX.exe`, `scriptix-cli.exe`) | Windows 10 and 11 | Build scripts, run them over SSH, collect results and produce reports. |
+| ScriptIX for Windows (`ScriptIX.exe`) | Windows 10 and 11 | Build scripts, run them over SSH, collect results and produce reports. |
+| `scriptix-cli` | Windows, Linux, macOS | The same engine for automation and pipelines: generate, sign, approve, patch, report, dashboard. |
 | `scriptix` package (`.deb`, `.rpm`, AIX `.rpm`, installp) | Linux and AIX servers | On-host command in the style of OpenSCAP: scan, apply, undo, schedule, and run on other servers over SSH. |
 
 **Script generation**
@@ -75,6 +98,14 @@ ScriptIX has two components that share one script engine, so a result is identic
 **Production safety**
 - Mandatory verified configuration snapshot before any change, automatic rollback on a failed command or health check, and an optional keep-or-revert window.
 - Production mode with host confirmation, change tickets and windows, a disk-space gate, one run at a time per server, SHA-256 integrity checks, optional RSA signatures, and an audit trail forwarded to syslog.
+- Four-eyes approval: a second person approves the exact script, for a ticket and a limited time, with their own key. Servers that require approval refuse anything else, and the policy cannot be overridden from the command line.
+
+**Patching**
+- Patch kits for AIX (technology levels and service packs, interim fixes, an `alt_disk_copy` clone as the way back) and Linux (`dnf`, `yum`, `apt`, `zypper`; security-only or all updates).
+- Read-only preview of what is pending, prechecks that stop the run, verification afterwards, a reboot decision, undo where the platform supports it, and a runbook for rolling out in waves.
+
+**Fleet visibility**
+- A fleet compliance dashboard built from collected results: score per server, trend, what changed since the previous run, the most common failures and servers not scanned recently. One self-contained HTML file, with JSON for other tools and a threshold for scheduled jobs.
 
 **Reporting and evidence**
 - Export to PDF, Word, Excel, HTML, Markdown, CSV, JSON, XCCDF and ARF with your organization's details and logo.
@@ -91,11 +122,12 @@ Download the [latest release](https://github.com/AdhX56/ScriptIX/releases/latest
 | Windows installer | `ScriptIX-<version>-setup-win-x64.exe` | Per-user install, no administrator rights required. Optionally adds `scriptix-cli` to the PATH. |
 | Windows portable | `ScriptIX-<version>-portable-win-x64.zip` | No installation; settings are kept beside the executable. |
 | Linux and AIX | `.deb`, `.rpm`, AIX `.rpm`, `-aix.sh` (installp) | On-host command. See [docs/PACKAGES.md](docs/PACKAGES.md). |
+| `scriptix-cli` for Linux and macOS | `scriptix-cli-<version>-<os>-<arch>.tar.gz` | The command-line tool for automation hosts and pipelines (x64 and arm64), self-contained. |
 
 The Windows editions are self-contained and do not require the .NET runtime. Verify downloads against `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\ScriptIX-2.9.8-setup-win-x64.exe -Algorithm SHA256
+Get-FileHash .\ScriptIX-2.10.0-setup-win-x64.exe -Algorithm SHA256
 ```
 
 The Windows binaries are not code-signed; SmartScreen may ask for confirmation on first start. Unattended deployment, upgrades and data locations are covered in [docs/INSTALL.md](docs/INSTALL.md).
@@ -104,7 +136,8 @@ The Windows binaries are not code-signed; SmartScreen may ask for confirmation o
 
 | | |
 |---|---|
-| Workstation | Windows 10 or 11 (x64). OpenSSH Client or PuTTY for remote runs. Microsoft Edge or Google Chrome for PDF export. |
+| Workstation | Windows 10 or 11 (x64) for the application. OpenSSH Client or PuTTY for remote runs. Microsoft Edge or Google Chrome for PDF export. |
+| Automation host | `scriptix-cli` on Windows, Linux (x64, arm64) or macOS (Intel, Apple silicon). |
 | Targets | AIX 4.1 and later (7.1 to 7.3 recommended); RHEL and derivatives 6 and later; Debian; Ubuntu; SUSE; Alpine; Solaris 10 and 11; FreeBSD; OpenBSD; HP-UX 11i. Root or sudo to apply changes. |
 
 Support differs by platform; see the [support matrix](docs/FEATURES.md#where-it-runs). Run `sh SCRIPT --selftest` before first use on a new platform.
@@ -125,6 +158,16 @@ Support differs by platform; see the [support matrix](docs/FEATURES.md#where-it-
 5. **Export a report** in the format your auditors require.
 
 The [user guide](docs/GUIDE.md) walks through each workflow with screenshots; it is also available in the application under **Help**.
+
+From the command line, the same steps for a patch rollout with four-eyes approval:
+
+```sh
+scriptix-cli patch --os linux --pm dnf --scope security --out kit   # plan, runbook and scripts
+scriptix-cli sign kit/scriptix_apply.sh --key author.key            # the author signs
+scriptix-cli approve kit/scriptix_apply.sh --key approver.key --ticket CHG0042   # a second person approves
+# on each server, wave by wave:  sh scriptix_apply.sh --prod --require-approval --collect ...
+scriptix-cli dashboard /srv/scriptix-results --out fleet.html       # confirm across the fleet
+```
 
 ## Documentation
 

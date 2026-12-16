@@ -1,11 +1,12 @@
 # Installing ScriptIX
 
-This document covers the Windows application (installer and portable edition) and the on-host `scriptix` package for Linux and AIX. All files are on the [Releases page](https://github.com/AdhX56/ScriptIX/releases/latest).
+This document covers the Windows application (installer and portable edition), `scriptix-cli` for Linux and macOS, and the on-host `scriptix` package for Linux and AIX. All files are on the [Releases page](https://github.com/AdhX56/ScriptIX/releases/latest).
 
 - [Verify the download](#verify-the-download)
 - [Windows installer](#windows-installer)
 - [Windows portable edition](#windows-portable-edition)
 - [Where ScriptIX keeps its data](#where-scriptix-keeps-its-data)
+- [scriptix-cli for Linux and macOS](#scriptix-cli-for-linux-and-macos)
 - [Linux and AIX packages](#linux-and-aix-packages)
 - [Building your own](#building-your-own)
 
@@ -14,7 +15,7 @@ This document covers the Windows application (installer and portable edition) an
 Each release includes `SHA256SUMS.txt`. Compare the hash of the file you downloaded with the line for that file:
 
 ```powershell
-Get-FileHash .\ScriptIX-2.9.8-setup-win-x64.exe -Algorithm SHA256
+Get-FileHash .\ScriptIX-2.10.0-setup-win-x64.exe -Algorithm SHA256
 ```
 
 The Windows binaries are not code-signed. Windows SmartScreen may show *Windows protected your PC* on first start; select **More info**, then **Run anyway**, after the hash matches.
@@ -42,10 +43,10 @@ The installer accepts the standard Inno Setup command-line switches, for softwar
 
 ```powershell
 # Current user, no prompts, with the command line tool on the PATH
-.\ScriptIX-2.9.8-setup-win-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /TASKS="addtopath"
+.\ScriptIX-2.10.0-setup-win-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /TASKS="addtopath"
 
 # All users (run elevated), custom folder, log file
-.\ScriptIX-2.9.8-setup-win-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS /DIR="D:\Tools\ScriptIX" /LOG="C:\Temp\scriptix-setup.log"
+.\ScriptIX-2.10.0-setup-win-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS /DIR="D:\Tools\ScriptIX" /LOG="C:\Temp\scriptix-setup.log"
 ```
 
 | Switch | Effect |
@@ -109,15 +110,29 @@ The folder contains:
 | `ssh\` | Working folders of SSH runs, including the results brought back. |
 | `logs\crash_log.txt` | Details of any unexpected error. **Help > Open log folder** opens it. |
 
+## scriptix-cli for Linux and macOS
+
+**Files:** `scriptix-cli-<version>-linux-x64.tar.gz`, `-linux-arm64`, `-osx-x64`, `-osx-arm64`  ·  **Requires:** nothing; the .NET runtime is included.
+
+The command-line tool for automation hosts, jump servers and pipelines: generate, sign, approve, patch kits, reports and the fleet dashboard. It is the same engine as the Windows application.
+
+```sh
+tar -xzf scriptix-cli-<version>-linux-x64.tar.gz
+sudo install -m 755 scriptix-cli-<version>-linux-x64/scriptix-cli /usr/local/bin/
+scriptix-cli version
+```
+
+On macOS, a downloaded binary is quarantined until you allow it: `xattr -d com.apple.quarantine scriptix-cli` (after checking the hash).
+
 ## Linux and AIX packages
 
 The `scriptix` package installs the on-host scanner, its man page and the basic check content. Installation commands, package contents and verification are in [PACKAGES.md](PACKAGES.md). In summary:
 
 | Platform | Install |
 |---|---|
-| Debian, Ubuntu | `sudo dpkg -i scriptix_2.9.8-<build>_all.deb` |
-| RHEL, Rocky, AlmaLinux, Oracle Linux, SUSE | `sudo rpm -Uvh scriptix-2.9.8-<build>.noarch.rpm` |
-| AIX 7.1 or later, with RPM | `rpm -Uvh scriptix-2.9.8-<build>.aix6.1.noarch.rpm` |
+| Debian, Ubuntu | `sudo dpkg -i scriptix_2.10.0-<build>_all.deb` |
+| RHEL, Rocky, AlmaLinux, Oracle Linux, SUSE | `sudo rpm -Uvh scriptix-2.10.0-<build>.noarch.rpm` |
+| AIX 7.1 or later, with RPM | `rpm -Uvh scriptix-2.10.0-<build>.aix6.1.noarch.rpm` |
 | AIX, installp | `sh scriptix-<fileset>-aix.sh --install` (without `--install` it only builds the `.bff` for SMIT or NIM) |
 
 Use either the RPM or the installp package on AIX, not both. AIX filesets use a four-part version (V.R.M.F): ScriptIX uses the major and minor version, then the build day and minute, so `2.9.2540.861` is a 2.9 build. Every build therefore installs as an upgrade of the previous one.

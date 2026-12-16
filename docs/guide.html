@@ -38,6 +38,7 @@ figure{margin:20px 0}img{display:block;width:100%;border:1px solid var(--line);b
 <a href="#16c-servers-you-cannot-ssh-into-air-gapped-or-behind-a-bastion">16c. Servers you cannot ssh into (air-gapped or behind a bastion)</a>
 <a href="#17-prove-that-it-is-fixed">17. Prove that it is fixed</a>
 <a href="#18-make-the-report">18. Make the report</a>
+<a href="#18a-see-the-whole-fleet-on-one-page">18a. See the whole fleet on one page</a>
 <a href="#18b-keep-a-verified-copy-of-every-run-on-a-collector">18b. Keep a verified copy of every run on a collector</a>
 <a href="#19-more-you-can-do-with-a-scap-file">19. More you can do with a SCAP file</a>
 <a href="#20-when-something-goes-wrong">20. When something goes wrong</a>
@@ -438,6 +439,10 @@ scriptix apply fix
 <tr><td><b>All formats…</b></td><td>Everything in one folder.</td></tr>
 </table></div>
 <p>On the server: <code>scriptix report NAME</code> makes the HTML page. <code>--results F.xml</code> and <code>--results-arf F.xml</code> make XCCDF and ARF, <code>--csv F</code> the rows. PDF, Word and Excel are only in the app: bring the CSV or XML to Windows and open it there.</p>
+<h2 id="18a-see-the-whole-fleet-on-one-page">18a. See the whole fleet on one page</h2>
+<p>When the results of many servers are in one folder (for example the collector folder from 18b, or the folders <b>Run on ticked</b> fills), press <b>Fleet dashboard…</b> on page <b>4 Results</b> and choose that folder. ScriptIX looks through it and all its subfolders and makes one HTML page:</p>
+<p><i> a score per server (passed out of passed + failed in its latest run), with a small line showing how it moved over time; </i> <b>Changes since the previous run</b>: rules that passed before and fail now come first; <i> <b>Most common failures</b>: the rules that fail on the most servers, which is usually where to start; </i> servers with no run in the last 7 days are marked <b>stale</b>.</p>
+<p>The page needs no internet and can be mailed or attached to a change. From the command line: <code>scriptix-cli dashboard FOLDER --out fleet.html</code>; add <code>--fail-under 90</code> to make a scheduled job fail when the fleet drops below 90%.</p>
 <h2 id="18b-keep-a-verified-copy-of-every-run-on-a-collector">18b. Keep a verified copy of every run on a collector</h2>
 <p>A <b>collector</b> is a server or a shared folder that receives a copy of each run's reports and logs, so the evidence survives even if the scanned server is lost. The copy is checked at the collector (size and SHA-256), nothing is ever overwritten, and the originals stay where they are. Snapshots and backups are never sent.</p>
 <p><b>Set it up once</b></p>
@@ -546,6 +551,9 @@ scriptix validate myfile.xml
 <tr><td>See what failed</td><td><b>4 Results</b></td><td><code>scriptix results</code></td></tr>
 <tr><td>Is the server ready?</td><td><b>Run over SSH…</b>, Run args <code>--preflight</code></td><td><code>scriptix preflight</code></td></tr>
 <tr><td>Prove who made a script (optional, off by default)</td><td>not in the app yet</td><td><code>scriptix-cli sign SCRIPT.sh --key corp.key</code>, then <code>sh SCRIPT --verify-signature</code></td></tr>
+<tr><td>Have a second person approve a change (optional)</td><td>not in the app yet</td><td><code>scriptix-cli approve SCRIPT.sh --key approver.key --ticket CHG...</code>, then <code>sh SCRIPT --prod --require-approval</code></td></tr>
+<tr><td>Patch servers</td><td>not in the app yet</td><td><code>scriptix-cli patch --os linux --pm dnf</code> or <code>--os aix ...</code>, then follow <code>RUNBOOK.md</code></td></tr>
+<tr><td>See the whole fleet</td><td><b>4 Results &gt; Fleet dashboard…</b></td><td><code>scriptix-cli dashboard FOLDER --out fleet.html</code></td></tr>
 <tr><td>Keep a verified copy on a collector</td><td><b>4 Results &gt; Send copies…</b></td><td><code>scriptix collect NAME --to DEST</code></td></tr>
 <tr><td>Preview a fix</td><td><b>Copy ready to paste</b></td><td><code>scriptix preview NAME</code></td></tr>
 <tr><td>Fix</td><td><b>Fix failed →</b></td><td><code>scriptix apply NAME</code></td></tr>
