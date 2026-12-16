@@ -210,7 +210,7 @@ public static class Handoff
     }
 }
 
-/// <summary>The shell text of the package. Kept apart so tests/tests-shell can read it straight from this file.</summary>
+/// <summary>The shell text of the package. Kept apart so tests/shell can read it straight from this file.</summary>
 static class Templates
 {
     public const string PerlGet = "perl -e 'use IO::Socket::INET;($h,$p,$u,$o)=@ARGV;$s=IO::Socket::INET->new(PeerAddr=>$h,PeerPort=>$p) or die \"cannot connect\\n\";print $s \"GET $u HTTP/1.0\\r\\nHost: $h\\r\\n\\r\\n\";binmode $s;local $/;$r=<$s>;$r=~s/\\A(.*?)\\r\\n\\r\\n//s or die \"bad reply\\n\";$hd=$1;$hd=~/\\AHTTP\\/1\\.. 200/ or die \"server said: $hd\\n\";open(F,\">\",$o) or die \"$o: $!\\n\";binmode F;print F $r;close F'";

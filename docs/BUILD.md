@@ -2,7 +2,7 @@
 
 This document describes how to build ScriptIX from source, run the test suites, and produce the release files.
 
-**Status:** verified on 2026-12-15 on Windows 11 with the .NET 8 SDK: 0 warnings, 0 errors. Shell suite: 30 of 30 files pass (Ubuntu 24.04 under WSL). See [TEST_REPORT.md](../TEST_REPORT.md).
+**Status:** verified on 2026-12-15 on Windows 11 with the .NET 8 SDK: 0 warnings, 0 errors. Shell suite: 30 of 30 files pass (Ubuntu 24.04 under WSL). See [the test report](engineering/TEST_REPORT.md).
 
 ## Prerequisites
 
@@ -31,14 +31,14 @@ Or double-click `build.bat`. It checks the SDK, builds, and publishes framework-
 | `dist\ScriptIX.exe` | The Windows application (requires the .NET 8 Desktop Runtime) |
 | `dist\scriptix-cli.exe` | The command line tool (requires the .NET 8 Runtime) |
 
-`run.bat` builds if necessary and starts the application. `clean.bat` removes `bin`, `obj` and `dist`.
+`tools\run.bat` builds if necessary and starts the application. `tools\clean.bat` removes `bin`, `obj` and `dist`.
 
 ## 2. Test
 
 **Shell suite.** The generated scripts and the `scriptix` package are POSIX `sh`; their tests run on Linux or WSL. Run them as root for the package tests, and without a controlling terminal, otherwise `t13` waits for a confirmation on `/dev/tty`:
 
 ```sh
-cd tests-shell
+cd tests/shell
 for t in t*.py; do setsid -w python3 "$t" || echo "FAILED $t"; done
 ```
 
@@ -51,9 +51,9 @@ dotnet build tests\ScriptIX.ImportTests -c Release
 dotnet tests\ScriptIX.ImportTests\bin\Release\net8.0\ScriptIX.ImportTests.dll
 ```
 
-It prints the number of checks and exits with 1 when one fails. `tests-shell/t32_imported_patterns.py` runs the same patterns through `grep -E` under `dash`.
+It prints the number of checks and exits with 1 when one fails. `tests/shell/t32_imported_patterns.py` runs the same patterns through `grep -E` under `dash`.
 
-**AIX.** The suite cannot run AIX itself. Before claiming support for an AIX release, follow [tests-aix/AIX_VALIDATION_PLAN.md](../tests-aix/AIX_VALIDATION_PLAN.md) on that release.
+**AIX.** The suite cannot run AIX itself. Before claiming support for an AIX release, follow [tests/aix/AIX_VALIDATION_PLAN.md](../tests/aix/AIX_VALIDATION_PLAN.md) on that release.
 
 ## 3. Release files
 
@@ -71,20 +71,27 @@ The script reads the version from `src\ScriptIX.App\ScriptIX.App.csproj`, publis
 
 Use `-SkipInstaller` when Inno Setup is not installed.
 
-**Linux and AIX packages.** After a change to the shell side (`runtime.sh`, `scriptix.sh`), rebuild them:
+**Linux and AIX packages.** The packages are published as release assets and are not kept in the source tree. After a change to the shell side (`runtime.sh`, `scriptix.sh`), rebuild them:
 
 ```powershell
-dist\scriptix-cli.exe package --out packages
+dist\scriptix-cli.exe package --out out\packages
 ```
 
 ## 4. Before publishing a release
 
 1. Update the version in every project file (`<Version>` in the three `.csproj` files).
-2. Update [CHANGELOG.md](../CHANGELOG.md), [docs/CHANGE_REPORT.md](CHANGE_REPORT.md) and [TEST_REPORT.md](../TEST_REPORT.md).
+2. Update [CHANGELOG.md](../CHANGELOG.md), [the change report](engineering/CHANGE_REPORT.md) and [the test report](engineering/TEST_REPORT.md).
 3. After a change to [GUIDE.md](GUIDE.md), regenerate the in-app guide: `powershell -File docs\make-guide.ps1`.
-4. Run `python tools/make_release_manifest.py`. It fails when two places disagree about the version.
+4. Run `python tools/make_release_manifest.py`. It writes `out/RELEASE_MANIFEST.json` and fails when two places disagree about the version.
 5. Build, run the import tests and the full shell suite, build the release files, and install the setup once on a clean machine.
 
-## Continuous integration
+## Checks before merging
 
-A minimal GitHub Actions job: `windows-latest`, `actions/setup-dotnet` with `8.0.x`, then `dotnet restore`, `dotnet build ScriptIX.sln -c Release --no-restore` and `python tools/make_release_manifest.py`. A Linux job can run the shell suite with the loop in section 2.
+A change is merged only when these pass:
+
+| Check | Where | Command |
+|---|---|---|
+| Build (warnings are errors in Core and CLI) | Windows | `dotnet build ScriptIX.sln -c Release` |
+| Import tests | Windows | `dotnet tests\ScriptIX.ImportTests\bin\Release\net8.0\ScriptIX.ImportTests.dll` |
+| Version consistency | Windows or Linux | `python tools/make_release_manifest.py` |
+| Shell suite | Linux or WSL, as root | `sudo setsid -w sh tests/shell/run-all.sh` |

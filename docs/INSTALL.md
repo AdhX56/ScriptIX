@@ -111,7 +111,7 @@ The folder contains:
 
 ## Linux and AIX packages
 
-The `scriptix` package installs the on-host scanner, its man page and the basic check content. Installation commands, package contents and verification are in [packages/INSTALL.txt](../packages/INSTALL.txt). In summary:
+The `scriptix` package installs the on-host scanner, its man page and the basic check content. Installation commands, package contents and verification are in [PACKAGES.md](PACKAGES.md). In summary:
 
 | Platform | Install |
 |---|---|

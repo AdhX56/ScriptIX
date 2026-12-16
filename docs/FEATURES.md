@@ -7,8 +7,8 @@ ScriptIX is a shell script maker and server automation tool for AIX, Linux and U
 | File        | What it does |
 |-------------|--------------|
 | `build.bat` | Builds everything (needs the .NET 8 SDK or newer). Output: `dist\ScriptIX.exe` and `dist\scriptix-cli.exe` (command line). |
-| `run.bat`   | Builds if needed, then starts the app. |
-| `clean.bat` | Removes `bin`, `obj`, `dist` and the build log. |
+| `tools\run.bat`   | Builds if needed, then starts the app. |
+| `tools\clean.bat` | Removes `bin`, `obj`, `dist` and the build log. |
 
 Each `.bat` ends with `pause`, so the window never closes before you can read it.
 
@@ -64,7 +64,7 @@ Both make the same check scripts, byte for byte, so the results are the same. PD
 
 ## The scriptix package
 
-The package builders create platform-specific installers from the current source. The files under `packages/` are ScriptIX 2.9.8 builds (see `packages/INSTALL.txt`); rebuild them from the app/CLI after changing the shell side, or to add your own scripts. The basic package content contains 36 checks (`basic`: accounts, files, sshd, network, kernel and AIX password rules; a small set of our own, not a benchmark). To put your own scripts inside, *Script > Packages…* (or *Servers > Package… > Save the files…*, or `scriptix-cli package`) makes:
+The package builders create platform-specific installers from the current source. Ready-made packages are published with every release (see [PACKAGES.md](PACKAGES.md)); rebuild them from the app/CLI after changing the shell side, or to add your own scripts. The basic package content contains 36 checks (`basic`: accounts, files, sshd, network, kernel and AIX password rules; a small set of our own, not a benchmark). To put your own scripts inside, *Script > Packages…* (or *Servers > Package… > Save the files…*, or `scriptix-cli package`) makes:
 
 | File | For | Install by hand |
 |---|---|---|
@@ -297,7 +297,7 @@ No mode can promise that every command will be present or accepted on every inst
 
 ## AIX validation
 
-The portable shell tests run on Linux and validate syntax, synthetic version detection and mocked AIX startup behavior; they do not prove compatibility with a real AIX ksh88 interpreter or native SRC tools. Before production rollout, run `/usr/bin/ksh tests-aix/preflight.ksh` on each supported AIX release/TL/SP and test package installation, remediation and undo on a non-production LPAR. Do not treat a host-side shell-parser pass as an AIX certification. The 4.1–6.1 tier is legacy/best-effort and is not an assertion of IBM support or full feature parity.
+The portable shell tests run on Linux and validate syntax, synthetic version detection and mocked AIX startup behavior; they do not prove compatibility with a real AIX ksh88 interpreter or native SRC tools. Before production rollout, run `/usr/bin/ksh tests/aix/preflight.ksh` on each supported AIX release/TL/SP and test package installation, remediation and undo on a non-production LPAR. Do not treat a host-side shell-parser pass as an AIX certification. The 4.1–6.1 tier is legacy/best-effort and is not an assertion of IBM support or full feature parity.
 
 ## Where it runs
 

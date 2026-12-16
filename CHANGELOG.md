@@ -1,8 +1,19 @@
 # Changelog
 
-All notable changes to ScriptIX. Versions follow `MAJOR.MINOR.PATCH`. Full engineering notes, including the reason for each change and how it was verified, are in [docs/CHANGE_REPORT.md](docs/CHANGE_REPORT.md).
+All notable changes to this project are documented in this file.
 
-## 2.9.8 — described as what it is, 2026-12-15
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Engineering detail and verification for each release are in [docs/engineering/CHANGE_REPORT.md](docs/engineering/CHANGE_REPORT.md).
+
+## [Unreleased]
+
+### Changed
+- Repository layout: tests under `tests/` (`shell`, `aix`, `ScriptIX.ImportTests`), engineering records under `docs/engineering/`, helper scripts under `tools/`. Prebuilt packages are no longer stored in the source tree; they are published as release assets (see [docs/PACKAGES.md](docs/PACKAGES.md)).
+
+### Added
+- `tests/shell/run-all.sh`: runs the whole shell suite and prints a summary.
+- `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, issue and pull request templates, `.editorconfig`.
+
+## [2.9.8] - 2026-12-15
 
 ### Changed
 - The app, its installer, every generated script and the Linux and AIX packages now describe ScriptIX as a shell script maker and server automation tool for AIX, Linux and UNIX, not only a hardening tool: the window title, the sidebar, the welcome tour, the script's `--help`, the `.deb`/`.rpm` summary and description, the AIX fileset description, the Windows file description and the installer's comments.
@@ -10,14 +21,14 @@ All notable changes to ScriptIX. Versions follow `MAJOR.MINOR.PATCH`. Full engin
 
 No behaviour changed. Scripts made with 2.9.7 and 2.9.8 differ only in the first lines of `--help`.
 
-## 2.9.7 — reading any CIS document or scan report, 2026-12-15
+## [2.9.7] - 2026-12-15
 
 ### Added
 - **CIS compliance scan reports.** The results of a CIS compliance scan by Tenable Nessus or Security Center open directly, as a PDF report, a `.nessus` file or a CSV export. Each failed or warning finding becomes a rule. Where the audit ran one command with an expected pattern, that command is the check and the pattern is translated to POSIX `grep -E`; "Manual Review Required" becomes a question in the check script. Long commands that the PDF broke over lines are rebuilt exactly from the two copies the report prints.
 - `.nessus` and CSV compliance exports now carry the audit command, the expected pattern and the `# command` lines of the solution, instead of notes only. A CSV `Plugin` column is read as the finding id.
 - CIS PDFs: headings without *(Automated)/(Manual)* (recognised by the *Profile Applicability* that follows), section labels without a colon, and PDFs that print commands in their normal font (`# command` lines are taken; those checks are marked *Needs review* because the expected output cannot be told from prose).
 - Clear messages for a password-protected PDF and for a PDF whose fonts do not say which letters they draw.
-- `tests/ScriptIX.ImportTests`: 120 checks on PDFs built in memory (standard, AIX, old style, no status, body-font commands, fake bold, a scan report with wrapped commands, `.nessus`, CSV, non-CIS, empty and damaged files) and on the pattern translation. `tests-shell/t32_imported_patterns.py` runs the translated patterns through `grep -E` under `dash`.
+- `tests/ScriptIX.ImportTests`: 120 checks on PDFs built in memory (standard, AIX, old style, no status, body-font commands, fake bold, a scan report with wrapped commands, `.nessus`, CSV, non-CIS, empty and damaged files) and on the pattern translation. `tests/shell/t32_imported_patterns.py` runs the translated patterns through `grep -E` under `dash`.
 
 ### Fixed
 - PDF text: a font was taken for monospace when its name contained "code", so every line of a report set in *Arial Unicode* was read as a command. Fixed and proportional pitch is now measured per font over the whole document.
@@ -25,14 +36,20 @@ No behaviour changed. Scripts made with 2.9.7 and 2.9.8 differ only in the first
 - PDF text: diagonal watermarks and glyphs printed twice for a bold effect no longer mix into the text.
 - A check command with `>` inside quotes (for example `rpm -q --queryformat '... --> ...'`) was taken for a command that writes a file and dropped.
 
-## 2.9.6 — first public release (v1), 2026-12-15
+## [2.9.6] - 2026-12-15
 
-### Distribution
+First public release.
+
+### Added
 - **Windows installer** (`ScriptIX-2.9.6-setup-win-x64.exe`): per-user install without administrator rights (all-users optional), Start menu entry, optional desktop shortcut, optional `scriptix-cli` on the PATH, clean uninstall that also removes the PATH entry.
 - **Portable edition** (`ScriptIX-2.9.6-portable-win-x64.zip`): no installation. A `portable.txt` file next to the exe keeps settings, server list and logs in a `data` folder beside it; if that folder is read-only, the normal location is used.
 - Both editions are self-contained: the .NET runtime is no longer a prerequisite.
 - `tools/build-release.ps1` builds both editions and `SHA256SUMS.txt` in one step.
 - Application icon for the app, the command line tool and the installer.
+- **Verified copies of every run.** `--collect DEST` (USER@HOST[:PORT] with ssh key login, or an absolute folder) sends the chosen categories to up to five collectors, checks size and SHA-256 at the collector, never overwrites, and keeps the originals. `scriptix collect NAME --to DEST`, `--status`, `--retry`. In the app: **Results > Send copies…**. Guide: section 18b.
+- **Signing is OFF by default.** Nothing changes for you: no keys, no extra steps. If you want proof of who made a script, turn it on: add `--require-signature` to a run, or create `/etc/scriptix/require_signed` on a server to require it for every change. Then a detached `SCRIPT.sig` must verify against a public key in `/etc/scriptix/trusted_keys/*.pem`. A signature that is present but wrong is never overridden; `--allow-unsigned` (audited) works only with `--require-signature`, not with the server policy file.
+- **Make and use keys.** `scriptix-cli keygen`, `scriptix-cli sign SCRIPT.sh --key corp.key`, `scriptix-cli verify-sig`. On the server: `sh SCRIPT --verify-signature`; `scriptix apply` checks the signature from outside the script before it starts.
+- **Timeouts** are measured on the wall clock. SSH runs from the app sign the script and upload the `.sig` with it (set up `%LOCALAPPDATA%\\ScriptIX\\signing.json`). Details and limits are in [docs/engineering/CHANGE_REPORT.md](docs/engineering/CHANGE_REPORT.md).
 
 ### Fixed
 - The solution did not compile (`PasteBlock.cs`, CS1073).
@@ -41,7 +58,7 @@ No behaviour changed. Scripts made with 2.9.7 and 2.9.8 differ only in the first
 - A computed field (`IsFolder`) was written into `delivery.json`.
 - `scriptix-cli sign` ignored unknown options instead of rejecting them.
 - Servers page: columns were squeezed until headers, tick boxes and the client drop-down were cut off; the table now keeps its column widths and scrolls sideways.
-- Linux and AIX packages under `packages/` rebuilt from 2.9.6 (they still held 2.6.1).
+- Linux and AIX packages rebuilt from 2.9.6 (they still held 2.6.1).
 - CIS PDF import (experimental): benchmarks that print commands without a `#` or `$` prompt (the CIS AIX benchmarks) now get their audit commands and expected output. The CIS IBM AIX 7.1 Benchmark v2.0.0 went from 4 to 158 of 207 recommendations with a check. One-line expected output tolerates the spacing AIX commands produce; "should yield no output" ignores error messages such as "file does not exist".
 - CIS PDF import: a command in an Audit section that would change the system (for example `chuser account_locked=true`, printed after an English comment line) is no longer used as a check; the importer lists it as a problem and leaves it to a person.
 - CIS PDF import: a recommendation with a fix but no usable check is marked *Needs review* instead of *Ready*, so it is never ticked automatically.
@@ -49,18 +66,9 @@ No behaviour changed. Scripts made with 2.9.7 and 2.9.8 differ only in the first
 ### Changed
 - Licensed under the Apache License, Version 2.0 (the previous LICENSE file was incomplete).
 
-### Added: verified copies on a collector
+## [2.9.5]
 
-- **Verified copies of every run.** `--collect DEST` (USER@HOST[:PORT] with ssh key login, or an absolute folder) sends the chosen categories to up to five collectors, checks size and SHA-256 at the collector, never overwrites, and keeps the originals. `scriptix collect NAME --to DEST`, `--status`, `--retry`. In the app: **Results > Send copies…**. Guide: section 18b.
-
-### Added: signed scripts (optional)
-
-- **Signing is OFF by default.** Nothing changes for you: no keys, no extra steps. If you want proof of who made a script, turn it on: add `--require-signature` to a run, or create `/etc/scriptix/require_signed` on a server to require it for every change. Then a detached `SCRIPT.sig` must verify against a public key in `/etc/scriptix/trusted_keys/*.pem`. A signature that is present but wrong is never overridden; `--allow-unsigned` (audited) works only with `--require-signature`, not with the server policy file.
-- **Make and use keys.** `scriptix-cli keygen`, `scriptix-cli sign SCRIPT.sh --key corp.key`, `scriptix-cli verify-sig`. On the server: `sh SCRIPT --verify-signature`; `scriptix apply` checks the signature from outside the script before it starts.
-- **Timeouts** are measured on the wall clock. SSH runs from the app sign the script and upload the `.sig` with it (set up `%LOCALAPPDATA%\\ScriptIX\\signing.json`). Details and limits are in [docs/CHANGE_REPORT.md](docs/CHANGE_REPORT.md).
-
-## 2.9.5 — Enterprise controls for production
-
+### Added
 - **Audit trail.** Every modifying run writes `audit_*.txt` (who, which host, which ticket, which script SHA-256, what happened: started, snapshot ready, rollback, finished) and sends the same lines to syslog (`auth.notice`, tag `scriptix`) when `logger` exists. Commands and their output are never written to the audit trail. `--no-syslog` keeps it local.
 - **`summary_*.json` for automation.** One small file per run: version, host, operator, ticket, start and end time, state, exit code, counts, output folder, snapshot. A pipeline or a ticket system can read it without parsing the log.
 - **`--preflight`.** A read-only readiness report for the server in front of you: root, script integrity (SHA-256), writable output folder, free disk space, no other run active, required tools, audit logging. Exit 0 = ready, 3 = not ready.
@@ -73,8 +81,9 @@ No behaviour changed. Scripts made with 2.9.7 and 2.9.8 differ only in the first
 - **Easy to debug.** `--debug` writes `debug_*.txt`: the settings of the run, every decision (gates, lock, snapshot, each command's result and time, rollback). It never contains command output. Independently of `--debug`, a run that stops before writing its report now says so, with the step it was in (`lock-and-start`, `snapshot`, `commands`, `post-checks`, `rollback`, `report`) in the screen, the log and the audit trail (`event=aborted`), instead of ending silently.
 - **`--ticket REF`.** The change ticket is shown in the header, history, audit trail, syslog and summary. Over SSH it is an allowed run argument.
 
-## 2.9.4 — Mandatory production recovery snapshots
+## [2.9.4]
 
+### Added
 - **Live progress for every command (`--verbose`, on by default).** Each command now shows when it starts (time, shell, time limit, running pass/fail/skip count), then a proof-of-life line every 5 seconds while it runs (time spent against the limit, bytes of output so far, the last output line, `no new output for Ns` when it is silent, and the process id), then how it ended (duration, exit code, output size; a command stopped at its limit says so). A slow command can now be told from a stuck one. Progress lines go to the screen; the log keeps only the start and end lines. Use `-q` / `--quiet` for the old results-only output, or generate with `scriptix-cli generate ... --no-verbose` to bake it off. `SX_HEARTBEAT=2 sh SCRIPT ...` changes the 5-second interval. The snapshot step reports the path it is reading and a count every 250 files, and the standalone backup tool prints a timestamped line for each phase (archive, checksum, verify, diff, restore). Over SSH, `--verbose` and `--quiet` are allowed run arguments.
 - A command killed at its time limit no longer makes the shell print a stray `Terminated` line.
 - Fixed a startup crash on the Backup & Recovery tab (a two-way binding on the read-only script preview). The Save script and Create kit buttons are now disabled, with the message in red, while the selection is invalid, and a failure while the main window starts is reported as "could not start" instead of leaving a half-open app.
@@ -88,3 +97,8 @@ No behaviour changed. Scripts made with 2.9.7 and 2.9.8 differ only in the first
 - The mandatory snapshot and rollback enforcement is embedded in the generated script. Regenerate scripts created by earlier ScriptIX versions before deploying them; old exported scripts retain their older embedded runtime and do not gain these protections automatically.
 
 MAX Compatibility is a conservative portability mode, **not a mathematical guarantee** that an arbitrary command will exist or be accepted on every installation. It cannot override permissions, missing packages, vendor patches, shell customizations, utility-specific options or local security policy. It rejects known incompatibilities and keeps the script in POSIX `sh`; command availability and behavior must still be checked on the actual server.
+
+[Unreleased]: https://github.com/AdhX56/ScriptIX/compare/v1.2...HEAD
+[2.9.8]: https://github.com/AdhX56/ScriptIX/releases/tag/v1.2
+[2.9.7]: https://github.com/AdhX56/ScriptIX/releases/tag/v1.1
+[2.9.6]: https://github.com/AdhX56/ScriptIX/releases/tag/v1

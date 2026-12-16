@@ -9,4 +9,4 @@ build_log.txt
 out/
 __pycache__/
 *.pyc
-tests-shell/scriptix_*/
+tests/shell/scriptix_*/

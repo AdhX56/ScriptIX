@@ -2,7 +2,7 @@
 
 This is the one place that states exactly what ScriptIX does, what it does not do, and what was and was not verified.
 Everything here was checked against the source of this release. Where something is unverified, it says so.
-For step-by-step use, read `docs/GUIDE.md`. For what changed in this release, read `docs/CHANGE_REPORT.md`.
+For step-by-step use, read `docs/GUIDE.md`. For what changed in this release, read `docs/engineering/CHANGE_REPORT.md`.
 
 ---------------------------------------------------------------------------------------------------
 
@@ -25,11 +25,11 @@ The servers need nothing installed to run a generated script: `sh SCRIPT [option
 
 | Area | Status |
 |---|---|
-| Shell side (runtime, `scriptix` command, collection, signatures, timeouts, snapshots, rollback) | Tested on Linux with `dash` and `bash`: 30 test files, 645 checks, all passing (`TEST_REPORT.md`). |
-| **AIX** | **Not run on AIX.** Linux tests are not AIX evidence. Plan: `tests-aix/AIX_VALIDATION_PLAN.md`. |
-| C# (app and CLI) | Builds with 0 warnings, 0 errors (2026-12-15). App opened and driven through every tab; CLI commands tested. See `TEST_REPORT.md`. |
+| Shell side (runtime, `scriptix` command, collection, signatures, timeouts, snapshots, rollback) | Tested on Linux with `dash` and `bash`: 30 test files, 645 checks, all passing (`docs/engineering/TEST_REPORT.md`). |
+| **AIX** | **Not run on AIX.** Linux tests are not AIX evidence. Plan: `tests/aix/AIX_VALIDATION_PLAN.md`. |
+| C# (app and CLI) | Builds with 0 warnings, 0 errors (2026-12-15). App opened and driven through every tab; CLI commands tested. See `docs/engineering/TEST_REPORT.md`. |
 | Collection over real ssh | Tested only against a fake `ssh` that runs the command locally. |
-| `packages/` (deb, rpm, AIX) | Rebuilt from 2.9.8 on 2026-12-15. The .deb was installed and used on Ubuntu 24.04; the rpms were checked, not installed; AIX files only syntax-checked. |
+| Packages (deb, rpm, AIX; release assets) | Rebuilt from 2.9.8 on 2026-12-15. The .deb was installed and used on Ubuntu 24.04; the rpms were checked, not installed; AIX files only syntax-checked. |
 | `docs/guide.html` | Regenerated 2026-12-15 (has section 18b). |
 
 Nothing here is claimed production-ready.
@@ -49,7 +49,7 @@ Nothing here is claimed production-ready.
 
 - **Build the app:** Windows 10/11, .NET 8 SDK: `dotnet build ScriptIX.sln -c Release` (details and publish: `docs/BUILD.md`). `TreatWarningsAsErrors` is on in Core.
 - **Run the script tests:** Linux/WSL with `python3`, `dash`, `bash`, `openssl`; root for `t30`:
-  `cd tests-shell && for t in t*.py; do python3 $t || echo FAILED $t; done`
+  `cd tests/shell && for t in t*.py; do python3 $t || echo FAILED $t; done`
 - **Install `scriptix` on a server:** from a package made by the app or `scriptix-cli package` (`--type deb,rpm,aixrpm,aix`). Files: command, scripts in `/usr/share/scriptix/scripts`, state in `/var/lib/scriptix` (runs in `/var/lib/scriptix/runs/NAME/`).
 - **No install at all:** copy one script and run `sh SCRIPT`. Servers with no network path from the PC: `scriptix-cli handoff` (folder to carry) or `scriptix-cli serve`.
 
@@ -162,10 +162,10 @@ Export from Results: PDF (needs Edge or Chrome), Word, Excel, CSV, HTML, text, M
 SCAP/OVAL fixtures; remediation dependency/ordering work; new snapshot/restore features; Windows Credential Manager (profiles keep only a key path); a retry button in the app (it copies the command); live per-destination progress in the app; any AIX run; any .NET build. The earlier review's reported timeout hang could not be reproduced on Linux.
 
 ## 14. Migrating
-From 2.9.5: nothing is required. `--prod` behaves as before. Signing and collection are new and optional. Regenerate scripts to get 2.9.6 and 2.9.7 features (old scripts keep the runtime they were made with). The packages in `packages/` are 2.9.6 builds.
+From 2.9.5: nothing is required. `--prod` behaves as before. Signing and collection are new and optional. Regenerate scripts to get 2.9.6 and 2.9.7 features (old scripts keep the runtime they were made with).
 
 ## 15. Tests (what each file covers)
-`t26` signatures · `t27` timeouts/interrupts · `t28` ssh signature plumbing · `t29` collection (fake ssh) · `t30` installed `scriptix collect` · `t31` Windows profile rules vs server rules · `t24/t25` `--ship` · `t13/t14` snapshot, rollback · `t17` verbose progress · `t19` enterprise controls · `t20` diagnosability · `t21`, `t22`, `t23` package, exceptions, fleet · `t5–t9` AIX/POSIX compatibility rules · `t10/t11` backup · `t12` ssh arguments · `t15/t16` C#/XAML static checks · `t18` this documentation set exists and is current · `t4` handoff.
+`t26` signatures · `t27` timeouts/interrupts · `t28` ssh signature plumbing · `t29` collection (fake ssh) · `t30` installed `scriptix collect` · `t31` Windows profile rules vs server rules · `t24/t25` `--ship` · `t13/t14` snapshot, rollback · `t17` verbose progress · `t19` enterprise controls · `t20` diagnosability · `t21`, `t22`, `t23` package, exceptions, fleet · `t5–t9` AIX/POSIX compatibility rules · `t10/t11` backup · `t12` ssh arguments · `t15/t16` C#/XAML static checks · `t18` this documentation set exists and is current · `t4` handoff · `t1`, `t3` apply, restore and rollback basics.
 
 ## 16. Glossary
 **Collector** a server or folder that receives copies of run evidence. **Run folder** the output folder of one run. **Run id** `RUN-YYYYMMDD_HHMMSS`. **Snapshot** copy of config files/state before the first change. **Manifest** list of files with size and SHA-256 (also the changes manifest used by `--undo`; the two are different files). **Preflight** read-only readiness report. **Trusted key** a public key in `/etc/scriptix/trusted_keys/`.

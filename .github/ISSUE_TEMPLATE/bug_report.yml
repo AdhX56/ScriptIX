@@ -1,0 +1,60 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. For security vulnerabilities, do not open an issue: follow SECURITY.md.
+        Remove host names, IP addresses, user names and other confidential details from logs before posting.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Windows application
+        - scriptix-cli
+        - Generated script
+        - scriptix package (Linux or AIX)
+        - Importer (CIS PDF, scan report, SCAP, CSV)
+        - Installer or portable edition
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ScriptIX version
+      description: Output of `scriptix-cli version`, or `scriptix version` on the server.
+      placeholder: "2.9.8"
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Target platform and shell
+      description: For example AIX 7.2 TL5 with ksh, or RHEL 9 with dash.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Include the relevant part of the run log or `debug_*.txt` (run with `--debug`).
+      render: text
+    validations:
+      required: true
