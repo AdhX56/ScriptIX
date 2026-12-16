@@ -6,22 +6,21 @@ ScriptIX generates scripts that run as root on production servers, so security r
 
 | Version | Supported |
 |---|---|
-| 2.10.x | Yes |
-| 2.9.x | Security fixes only |
-| Earlier | No. Regenerate scripts with the current version; exported scripts keep the runtime they were generated with. |
+| 2.10.x (this repository) | Reports accepted; fixes ship in the supported edition |
+| 2.9.x and earlier | No. Regenerate scripts with 2.10.0; exported scripts keep the runtime they were generated with. |
 
 ## Reporting a vulnerability
 
 Do not open a public issue for a vulnerability.
 
-Report it privately through GitHub: on the repository page, select **Security > Report a vulnerability**. Include:
+Report it privately through GitHub (on the repository page, **Security > Report a vulnerability**) or to the maintainer address in [SUPPORT.md](SUPPORT.md#updates-and-support). Include:
 
 - the ScriptIX version (`scriptix-cli version`, or `scriptix version` on a server);
 - the component: Windows application, command line tool, generated script, or the `scriptix` package;
 - the target platform and shell, where relevant;
 - the steps to reproduce, and the impact you expect.
 
-You will receive an acknowledgement, and a fix or a mitigation will be published in a new release with a note in [CHANGELOG.md](CHANGELOG.md).
+You will receive an acknowledgement. Fixes are made in the supported edition; where a problem affects this public version, a mitigation is described in the advisory.
 
 ## Scope
 

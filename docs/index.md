@@ -35,3 +35,5 @@ ScriptIX turns the commands you would type by hand, a CIS benchmark, a complianc
 ## Status
 
 ScriptIX is tested on Linux with `dash` and `bash`, and its AIX compatibility is checked statically against ksh88 rules. Validation on real AIX systems is planned: see the [AIX validation plan](https://github.com/AdhX56/ScriptIX/blob/main/tests/aix/AIX_VALIDATION_PLAN.md). Try changes on a test system first, as with any tool that changes servers.
+
+This site documents the community edition, 2.10.0, which is no longer updated. Newer versions and support are available privately: see [Updates and support](https://github.com/AdhX56/ScriptIX/blob/main/SUPPORT.md#updates-and-support).

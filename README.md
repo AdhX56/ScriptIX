@@ -44,6 +44,16 @@ Most automation tools assume a modern Linux target: Python on the server, an age
 
 ScriptIX works alongside configuration-management tools: they manage the systems they can reach, and ScriptIX covers the rest with the same discipline.
 
+## Editions
+
+| | Community edition | Supported edition |
+|---|---|---|
+| What | This repository: ScriptIX 2.10.0, Apache-2.0 | Continued development |
+| Updates | None planned; the code stays available as is | New releases and features as they are made |
+| Help | Documentation in this repository | Direct support, help with rollout and AIX validation |
+
+This repository is a public snapshot. New features, fixes and updates are developed privately. For the supported edition, see [SUPPORT.md](SUPPORT.md#updates-and-support).
+
 ## Contents
 
 - [Use cases](#use-cases)
@@ -224,11 +234,11 @@ tools/                  Release build, manifest and developer scripts
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and coding standards, and the [Code of Conduct](CODE_OF_CONDUCT.md). For help, see [SUPPORT.md](SUPPORT.md).
+This repository is a snapshot and does not take pull requests. Bug reports are welcome; fixes ship in the supported edition. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SUPPORT.md](SUPPORT.md).
 
 ## Security
 
-Do not report vulnerabilities in public issues. Follow the private reporting process in [SECURITY.md](SECURITY.md).
+Do not report vulnerabilities in public issues. Report them privately as described in [SECURITY.md](SECURITY.md).
 
 Test on a non-production server first, and keep a second root session open while changing SSH or PAM settings.
 
