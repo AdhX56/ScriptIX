@@ -1,5 +1,6 @@
 ---
-title: Home
+title: ScriptIX
+description: Free, open-source tool for AIX, Linux and UNIX server hardening, CIS benchmark compliance checks and patching, using one POSIX shell script with no agent on the server.
 nav_order: 1
 permalink: /
 ---

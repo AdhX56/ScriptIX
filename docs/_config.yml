@@ -1,6 +1,16 @@
 # GitHub Pages site for ScriptIX, built from this folder (Settings > Pages > Deploy from a branch: main, /docs).
 title: ScriptIX
-description: Configuration, compliance and patching for AIX, Linux and UNIX fleets. No agent, no Python, no bash on the target.
+tagline: AIX, Linux and UNIX hardening, CIS compliance and patching
+description: ScriptIX is a free, open-source tool that turns your commands, CIS benchmark PDFs and compliance scan reports into one POSIX shell script that hardens, audits and patches AIX, Linux and UNIX servers, then reports the results.
+lang: en_US
+image: /images/social-preview.png
+author:
+  name: AdhX56
+  url: https://github.com/AdhX56
+social:
+  name: ScriptIX
+  links:
+    - https://github.com/AdhX56/ScriptIX
 url: https://adhx56.github.io
 baseurl: /ScriptIX
 remote_theme: just-the-docs/just-the-docs@v0.10.1
@@ -10,6 +20,7 @@ plugins:
   - jekyll-optional-front-matter
   - jekyll-titles-from-headings
   - jekyll-seo-tag
+  - jekyll-sitemap
 relative_links:
   enabled: true
   collections: false

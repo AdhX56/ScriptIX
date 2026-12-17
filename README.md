@@ -5,7 +5,7 @@
 <h1 align="center">ScriptIX</h1>
 
 <p align="center">
-  Builds shell scripts that configure, check and patch AIX, Linux and UNIX servers.<br>
+  Builds shell scripts that harden, audit and patch AIX, Linux and UNIX servers, with CIS benchmark compliance reports.<br>
   The servers only need a POSIX <code>sh</code>, which means anything from AIX 4.1 to 7.3 will do.
 </p>
 

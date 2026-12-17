@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://adhx56.github.io/ScriptIX/sitemap.xml
