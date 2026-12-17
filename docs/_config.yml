@@ -47,6 +47,6 @@ exclude:
   - guide.html
 defaults:
   - scope: { path: "" }
-    values: { layout: default }
+    values: { layout: default, image: /images/social-preview.png }
   - scope: { path: "engineering" }
     values: { parent: Engineering }
