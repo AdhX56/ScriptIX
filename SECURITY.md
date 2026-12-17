@@ -1,29 +1,35 @@
 # Security policy
 
-ScriptIX generates scripts that run as root on production servers, so security reports are treated with priority.
+The scripts ScriptIX generates run as root on production servers, so security reports get looked at before anything else.
 
 ## Supported versions
 
 | Version | Supported |
 |---|---|
-| 2.10.x (this repository) | Reports accepted; fixes ship in ScriptIX Pro (paid) |
-| 2.9.x and earlier | No. Regenerate scripts with 2.10.0; exported scripts keep the runtime they were generated with. |
+| 2.10.x (this repository) | Reports are accepted. Fixes are released in ScriptIX Pro, the paid edition. |
+| 2.9.x and earlier | No. Generate your scripts again with 2.10.0, because an exported script keeps the runtime it was built with. |
 
-## Reporting a vulnerability
+## Reporting a problem
 
-Do not open a public issue for a vulnerability.
+Please don't open a public issue for a security problem.
 
-Report it privately through GitHub (on the repository page, **Security > Report a vulnerability**) or to the maintainer address in [SUPPORT.md](SUPPORT.md#updates-and-support). Include:
+You can report it privately on GitHub, under **Security > Report a vulnerability** on the repository page, or write to the maintainer at the address in [SUPPORT.md](SUPPORT.md#updates-and-support). It helps to include:
 
-- the ScriptIX version (`scriptix-cli version`, or `scriptix version` on a server);
-- the component: Windows application, command line tool, generated script, or the `scriptix` package;
-- the target platform and shell, where relevant;
-- the steps to reproduce, and the impact you expect.
+- the ScriptIX version (`scriptix-cli version`, or `scriptix version` on a server)
+- which part is affected: the Windows app, the command-line tool, a generated script or the `scriptix` package
+- the server's platform and shell, if that's relevant
+- how to reproduce it, and what you think an attacker could do with it
 
-You will receive an acknowledgement. Fixes are made in ScriptIX Pro, the paid edition; where a problem affects this public version, a mitigation is described in the advisory.
+You'll get a reply to say the report has arrived. Fixes go into ScriptIX Pro. If the problem also affects this free version, the advisory will explain how to work around it.
 
-## Scope
+## What counts
 
-In scope, for example: command or shell injection through any input (rule files, SCAP content, option values, file names); a way to make a modifying run skip its confirmation, snapshot or integrity check; secrets written to logs, results or reports; a signature, approval or checksum check that can be bypassed; evidence on a collector that can be overwritten.
+Examples of what we want to hear about:
 
-Out of scope: findings that require an attacker who is already root on the target server, and the content of third-party benchmarks.
+- a way to inject commands through any input, such as a rule file, SCAP content, an option value or a file name
+- a way to make a run change the server without asking, without its snapshot or without checking its checksum
+- passwords or keys ending up in logs, results or reports
+- a way around the signature, approval or checksum checks
+- a way to overwrite evidence on a collector
+
+Problems that need an attacker who already has root on the server are out of scope, and so is the content of third-party benchmarks.

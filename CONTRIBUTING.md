@@ -1,64 +1,52 @@
 # Contributing to ScriptIX
 
-Thank you for your interest in ScriptIX.
+Thanks for taking an interest in ScriptIX.
 
-> **This repository is a public snapshot and does not take pull requests.** Development continues in ScriptIX Pro, a paid edition. Bug reports are welcome as issues. For updates and support, see [SUPPORT.md](SUPPORT.md#updates-and-support).
+> This repository is a public snapshot, and it doesn't accept pull requests. Development carries on in ScriptIX Pro, the paid edition. You're welcome to report bugs as issues, and [SUPPORT.md](SUPPORT.md#updates-and-support) explains how to get updates and support.
 
-The rest of this document describes the engineering standards the code follows, for anyone building or changing their own copy under the license.
+The license lets you build and change your own copy. The rest of this page describes how the code is put together and the rules it follows, which you'll want to know if you do.
 
 ## Before you start
 
-- Bugs and features: search the [issues](https://github.com/AdhX56/ScriptIX/issues) first, then open one with the matching template. For larger changes, agree on the approach in the issue before writing code.
-- Security vulnerabilities: never open a public issue. Follow [SECURITY.md](SECURITY.md).
-- Conduct: all participation is covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
+Search the [issues](https://github.com/AdhX56/ScriptIX/issues) before you open a new one, and use the template that fits. Security problems don't belong in a public issue, so please follow [SECURITY.md](SECURITY.md) for those. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Development environment
+## What you need
 
-| Tool | Purpose |
+| Tool | Used for |
 |---|---|
-| Windows 10 or 11, [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) | Application, CLI and import tests |
-| Linux or WSL with Python 3, `dash`, `bash`, `openssl` | Shell test suite |
-| [Inno Setup 6](https://jrsoftware.org/isinfo.php) | Windows installer (release builds only) |
+| Windows 10 or 11 with the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) | The app, the command-line tool and the import tests |
+| Linux or WSL with Python 3, `dash`, `bash` and `openssl` | The shell tests |
+| [Inno Setup 6](https://jrsoftware.org/isinfo.php) | The Windows installer, and only for release builds |
 
-Build and test instructions are in [docs/BUILD.md](docs/BUILD.md). The architecture and the rules the code must keep are in [docs/engineering/ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md).
+[docs/BUILD.md](docs/BUILD.md) explains how to build and test. [docs/engineering/ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md) explains how the parts fit together and which rules the code has to keep.
 
-## Workflow
+## Checking a change
 
-1. Fork the repository and create a branch from `main` (`fix/short-description` or `feature/short-description`).
-2. Make the change, with tests.
-3. Run the checks locally:
-   ```powershell
-   dotnet build ScriptIX.sln -c Release
-   dotnet tests\ScriptIX.ImportTests\bin\Release\net8.0\ScriptIX.ImportTests.dll
-   ```
-   ```sh
-   sudo setsid -w sh tests/shell/run-all.sh      # Linux or WSL
-   ```
-4. Add an entry to [CHANGELOG.md](CHANGELOG.md) under **Unreleased**.
-5. Open a pull request and complete the template. The checks in step 3 must pass before review.
+Build the solution and run the import tests on Windows:
 
-## Standards
+```powershell
+dotnet build ScriptIX.sln -c Release
+dotnet tests\ScriptIX.ImportTests\bin\Release\net8.0\ScriptIX.ImportTests.dll
+```
 
-**C#.** Follow the existing style and the settings in [.editorconfig](.editorconfig). `ScriptIX.Core` and `ScriptIX.Cli` build with warnings as errors.
+Then run the shell tests on Linux or WSL:
 
-**Generated scripts and the `scriptix` command.** Everything that runs on a server must be POSIX `sh` and must work on AIX `ksh88`:
+```sh
+sudo setsid -w sh tests/shell/run-all.sh
+```
 
-- no bash-only syntax (`[[ ]]`, arrays, `$'...'`, `<<<`, process substitution);
-- only POSIX options of `sed`, `awk`, `grep`, `find`, `tar` and `df`;
-- every value that comes from the user is single-quoted when it is written into a script;
-- secrets are never written to command lines, logs or reports.
+Note what you changed in [CHANGELOG.md](CHANGELOG.md) under **Unreleased**.
 
-The shell suite (`t5`, `t6`, `t7`, `t9`) enforces the compatibility rules.
+## Rules the code follows
 
-**Safety rules that must always hold.** A change must not:
+The C# code follows the existing style and the settings in [.editorconfig](.editorconfig). `ScriptIX.Core` and `ScriptIX.Cli` treat compiler warnings as errors.
 
-- make a check modify the server;
-- let a modifying run skip its confirmation, recovery snapshot or integrity check;
-- overwrite delivered evidence or accept an unknown SSH host key;
-- report a check that could not run as passed.
+Anything that runs on a server, meaning the generated scripts and the `scriptix` command, has to be plain POSIX `sh` that also works under AIX `ksh88`. In practice that means no bash syntax such as `[[ ]]`, arrays, `$'...'`, `<<<` or process substitution, and only the POSIX options of `sed`, `awk`, `grep`, `find`, `tar` and `df`. Any value a user typed is single-quoted before it goes into a script, and passwords and keys are kept out of command lines, logs and reports. Tests `t5`, `t6`, `t7` and `t9` in the shell suite check most of this.
 
-**Commits.** Use the imperative mood and a short subject line (`Fix rollback of symlink targets`). Explain *why* in the body when it is not obvious.
+A few things must stay true after any change. A check must not change the server. A run that changes the server must still ask for confirmation, take its snapshot and verify its own checksum. Evidence that has been delivered to a collector must not be overwritten, and an unknown SSH host key must not be accepted. A check that couldn't run must not show up as passed.
 
-## Licensing
+Write commit subjects as a short instruction, for example `Fix rollback of symlink targets`, and use the body to explain why when the reason isn't obvious.
 
-By contributing, you agree that your contribution is licensed under the [Apache License 2.0](LICENSE), the license of this project.
+## License
+
+Anything you contribute is licensed under the [Apache License 2.0](LICENSE), the same as the rest of the project.

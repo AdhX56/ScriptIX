@@ -1,17 +1,17 @@
 # Code of Conduct
 
-This project adopts the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
+This project follows the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
 
-## Our standards
+## How we expect people to behave
 
-Participants are expected to be respectful and constructive: welcome different viewpoints and levels of experience, give and accept feedback gracefully, and focus on what is best for the project and its users.
+Be respectful and keep feedback useful. People come to the project with different views and different amounts of experience, and they should all feel welcome. Take criticism in good grace, and think about what's best for the project and the people who use it.
 
-The following is not acceptable: harassment, insults or personal attacks; sexualized language or imagery; publishing another person's private information without permission; and any other conduct that would be inappropriate in a professional setting.
+Harassment, insults and personal attacks aren't acceptable. Neither is sexual language or imagery, publishing someone's private information without their permission, or anything else you wouldn't do at work.
 
-## Scope
+## Where this applies
 
-This code applies in all project spaces (issues, pull requests, discussions and reviews) and when a person represents the project elsewhere.
+It applies everywhere in the project, including issues, pull requests, discussions and reviews, and whenever someone represents the project somewhere else.
 
-## Enforcement
+## Reporting
 
-Report unacceptable behaviour privately to the maintainer through the contact options on the maintainer's GitHub profile ([@AdhX56](https://github.com/AdhX56)). Reports are reviewed promptly and handled confidentially. The maintainer may remove, edit or reject contributions, and may temporarily or permanently ban contributors, following the enforcement guidelines of the Contributor Covenant.
+If you see behaviour that breaks these rules, tell the maintainer privately, using the contact details on [@AdhX56](https://github.com/AdhX56)'s GitHub profile. Reports are dealt with quickly and kept confidential. Following the Contributor Covenant's enforcement guidelines, the maintainer can remove, edit or reject contributions, and can ban someone from the project for a while or for good.

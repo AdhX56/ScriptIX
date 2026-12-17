@@ -1,22 +1,22 @@
 # Support
 
-| Need | Where |
+| What you need | Where to look |
 |---|---|
-| How to use ScriptIX | [Step-by-step guide](docs/GUIDE.md) (also built into the app under **Help**), [feature reference](docs/FEATURES.md), [command and file reference](docs/REFERENCE.md) |
-| Installation and deployment | [docs/INSTALL.md](docs/INSTALL.md), [docs/PACKAGES.md](docs/PACKAGES.md) |
-| A defect | [Open a bug report](https://github.com/AdhX56/ScriptIX/issues/new?template=bug_report.yml) |
-| A new capability | [Open a feature request](https://github.com/AdhX56/ScriptIX/issues/new?template=feature_request.yml) |
-| A security vulnerability | Private report, as described in [SECURITY.md](SECURITY.md) |
-| Updates, new features, direct support (ScriptIX Pro, paid) | [Updates and support](#updates-and-support) |
+| Help using ScriptIX | The [step-by-step guide](docs/GUIDE.md), which is also in the app under **Help**. For more detail, see the [feature reference](docs/FEATURES.md) and the [command and file reference](docs/REFERENCE.md). |
+| Help installing it | [docs/INSTALL.md](docs/INSTALL.md) and [docs/PACKAGES.md](docs/PACKAGES.md) |
+| To report a bug | [Open a bug report](https://github.com/AdhX56/ScriptIX/issues/new?template=bug_report.yml) |
+| To suggest a feature | [Open a feature request](https://github.com/AdhX56/ScriptIX/issues/new?template=feature_request.yml) |
+| To report a security problem | Report it privately, as [SECURITY.md](SECURITY.md) explains |
+| Updates, new features or direct support | [ScriptIX Pro, the paid edition](#updates-and-support) |
 
-When you report a problem, include the version (`scriptix-cli version` or `scriptix version`), the target platform and shell, and the relevant part of the run log. A run with `--debug` writes `debug_*.txt`, which records every decision without command output. Remove host names and other confidential details first.
+If you report a problem, please tell us the version (`scriptix-cli version` or `scriptix version`), the platform and shell of the server, and the part of the run log where it went wrong. Running the script with `--debug` writes a `debug_*.txt` file that records the decisions the script made without any command output, which usually helps a lot. Take out host names and anything else confidential before you post it.
 
-This public repository is the free, open-source edition of ScriptIX, frozen at 2.10.0, and is not updated. Issues are read, but there is no guaranteed response time.
+This public repository holds the free edition of ScriptIX at version 2.10.0 and isn't updated any more. Issues do get read, but there's no promise of when you'll get an answer.
 
 ## Updates and support
 
-Newer versions, new features and direct support come with ScriptIX Pro, the paid edition. To ask about a licence or pricing, write to the maintainer:
+Newer versions, new features and direct support are part of ScriptIX Pro, the paid edition. To ask about a licence or a price, write to the maintainer at:
 
 adhamallam56 (at) gmail (dot) com
 
-Say which platforms and how many servers you run, and what you need.
+It helps to say which platforms you run, roughly how many servers you have, and what you're looking for.

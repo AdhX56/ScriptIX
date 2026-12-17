@@ -1,16 +1,16 @@
 name: Bug report
-description: Something does not work as documented.
+description: Something doesn't work the way the documentation says it should.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for the report. For security vulnerabilities, do not open an issue: follow SECURITY.md.
-        Remove host names, IP addresses, user names and other confidential details from logs before posting.
+        Thanks for reporting this. If it's a security problem, please don't open an issue here. SECURITY.md explains how to report it privately.
+        Before you paste any logs, take out host names, IP addresses, user names and anything else confidential.
   - type: dropdown
     id: component
     attributes:
-      label: Component
+      label: Which part of ScriptIX?
       options:
         - Windows application
         - scriptix-cli
@@ -25,19 +25,19 @@ body:
     id: version
     attributes:
       label: ScriptIX version
-      description: Output of `scriptix-cli version`, or `scriptix version` on the server.
+      description: What `scriptix-cli version` prints, or `scriptix version` on the server.
       placeholder: "2.10.0"
     validations:
       required: true
   - type: input
     id: target
     attributes:
-      label: Target platform and shell
-      description: For example AIX 7.2 TL5 with ksh, or RHEL 9 with dash.
+      label: Server platform and shell
+      description: For example, AIX 7.2 TL5 with ksh, or RHEL 9 with dash.
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce
+      label: How to make it happen
       placeholder: |
         1.
         2.
@@ -47,14 +47,14 @@ body:
   - type: textarea
     id: expected
     attributes:
-      label: Expected result
+      label: What you expected
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: Actual result
-      description: Include the relevant part of the run log or `debug_*.txt` (run with `--debug`).
+      label: What happened instead
+      description: Paste the part of the run log where it goes wrong. Running with `--debug` writes a `debug_*.txt` file, which helps too.
       render: text
     validations:
       required: true

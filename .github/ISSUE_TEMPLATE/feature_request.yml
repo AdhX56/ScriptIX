@@ -1,26 +1,26 @@
 name: Feature request
-description: Propose a new capability or a change to an existing one.
+description: Suggest something new, or a change to something ScriptIX already does.
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Problem
-      description: What are you trying to do, and what stops you today?
+      label: What are you trying to do?
+      description: Describe the task, and what gets in the way today.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed solution
+      label: What would you like ScriptIX to do?
     validations:
       required: true
   - type: textarea
     id: platforms
     attributes:
-      label: Platforms affected
-      description: Operating systems, versions and shells the change must support.
+      label: Which platforms?
+      description: The operating systems, versions and shells this would need to work on.
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives considered
+      label: Anything else you've tried?
