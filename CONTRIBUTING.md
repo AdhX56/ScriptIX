@@ -8,9 +8,9 @@ The rest of this document describes the engineering standards the code follows, 
 
 ## Before you start
 
-- **Bugs and features:** search the [issues](https://github.com/AdhX56/ScriptIX/issues) first, then open one with the matching template. For larger changes, agree on the approach in the issue before writing code.
-- **Security vulnerabilities:** never open a public issue. Follow [SECURITY.md](SECURITY.md).
-- **Conduct:** all participation is covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Bugs and features: search the [issues](https://github.com/AdhX56/ScriptIX/issues) first, then open one with the matching template. For larger changes, agree on the approach in the issue before writing code.
+- Security vulnerabilities: never open a public issue. Follow [SECURITY.md](SECURITY.md).
+- Conduct: all participation is covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Development environment
 

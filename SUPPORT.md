@@ -15,7 +15,7 @@ This public repository is the free, open-source edition of ScriptIX, frozen at 2
 
 ## Updates and support
 
-Newer versions, new features and direct support come with **ScriptIX Pro**, the paid edition. To ask about a licence or pricing, write to the maintainer:
+Newer versions, new features and direct support come with ScriptIX Pro, the paid edition. To ask about a licence or pricing, write to the maintainer:
 
 adhamallam56 (at) gmail (dot) com
 

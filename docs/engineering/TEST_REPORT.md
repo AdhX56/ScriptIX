@@ -52,7 +52,7 @@ Environment: Windows 11, .NET SDK 8 (and later), WSL Ubuntu 24.04 with `dash`, `
 
 Note on t17: its timing checks failed now and then (about 1 run in 3) because times are shown in whole seconds and a busy machine runs late (under load a `sleep 7` took 10 s). The checks now leave room for that while still testing the same thing (for example: the first heartbeat comes after about 5 s and never after 1 s). The product was not changed for this. After the change: 8 of 8 repeated runs pass, and the full suite passes on a fresh copy.
 
-**Release editions (same day, after the round above).**
+### Release editions (same day, after the round above)
 
 | Area | What was done | Result |
 |---|---|---|

@@ -107,7 +107,7 @@ Searchable help for every topic, the full step-by-step guide, the introduction a
 
 ![Select the install mode](images/setup-install-mode.png)
 
-**License.**
+### License
 
 ![License agreement](images/setup-license.png)
 

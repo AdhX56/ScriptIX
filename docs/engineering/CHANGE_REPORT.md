@@ -115,20 +115,20 @@ No change to the application or the generated scripts. The source tree follows a
 
 ## What changed and why
 
-1. **Fonts are measured, not guessed from their name.** The reader marked a line as code when more than half of its glyphs came from a font whose name matched `courier|mono|...|code`. *ArialUnicodeMS* contains "code", so nearly every line of the scan report was code. Now `ReadLines` collects, per font (subset prefix removed), the advance of every visible single glyph relative to its size; a font with at least 20 measured glyphs and 6 different letters is fixed pitch when 96 % of its advances are within 3 % of each other. The name is only used for a font with too little text to measure, and the pattern no longer matches *Unicode* or *Monotype*.
-2. **Headers and footers.** The old rule removed any non-code line in the top or bottom 12 % of a page whose text (digits ignored) appeared there on 30 % of the pages. Section labels such as *Remediation:* qualify in a long benchmark, so their sections vanished. The test corpus showed it: 4 of 35 recommendations were lost. Now a line is removed only when it is one of the two outermost lines of its page and the same text sits at the same height (4 pt buckets) on 30 % of the pages. The AIX 7.1 import is unchanged by this (207 recommendations, 158 checks, identical rules).
-3. **Watermarks, fake bold, reading direction.** Letters whose orientation differs from the page's dominant one are dropped (diagonal "Licensed to" or "Confidential" stamps). Glyphs repeated at almost the same position are kept once. Lines are formed along the page's reading direction, so a page set sideways is read in order.
-4. **Damaged input.** Lenient parsing and skipped missing fonts; a password-protected PDF gets its own message; when more than 30 % of the lines decode to private-use or control characters the import stops and suggests printing the PDF to a new one.
+1. Fonts are measured, not guessed from their name. The reader marked a line as code when more than half of its glyphs came from a font whose name matched `courier|mono|...|code`. *ArialUnicodeMS* contains "code", so nearly every line of the scan report was code. Now `ReadLines` collects, per font (subset prefix removed), the advance of every visible single glyph relative to its size; a font with at least 20 measured glyphs and 6 different letters is fixed pitch when 96 % of its advances are within 3 % of each other. The name is only used for a font with too little text to measure, and the pattern no longer matches *Unicode* or *Monotype*.
+2. Headers and footers. The old rule removed any non-code line in the top or bottom 12 % of a page whose text (digits ignored) appeared there on 30 % of the pages. Section labels such as *Remediation:* qualify in a long benchmark, so their sections vanished. The test corpus showed it: 4 of 35 recommendations were lost. Now a line is removed only when it is one of the two outermost lines of its page and the same text sits at the same height (4 pt buckets) on 30 % of the pages. The AIX 7.1 import is unchanged by this (207 recommendations, 158 checks, identical rules).
+3. Watermarks, fake bold, reading direction. Letters whose orientation differs from the page's dominant one are dropped (diagonal "Licensed to" or "Confidential" stamps). Glyphs repeated at almost the same position are kept once. Lines are formed along the page's reading direction, so a page set sideways is read in order.
+4. Damaged input. Lenient parsing and skipped missing fonts; a password-protected PDF gets its own message; when more than 30 % of the lines decode to private-use or control characters the import stops and suggests printing the PDF to a new one.
 5. **Compliance scan reports** (`Importers/ComplianceImporter.cs`). One reader for three sources: PDF lines, `.nessus` `cm:compliance-*` fields and CSV cells (Nessus "Description" in the `"NAME" : [RESULT]` form, Security Center "Plugin Output" in the `Check Name:` form). The Policy Value is split into its keys (`cmd`, `expect`, `not_expect`, `file`, `regex`...).
    - `cmd` + `expect`: the command is the check, `expect` becomes the expected pattern (mode Regex).
    - `cmd` + `not_expect`: `{ CMD; } 2>&1 | grep -E -e 'ERE'` must print nothing.
    - `expect: ^Manual Review Required$`: a manual question with the command.
    - `cmd: multiple line script`, file-content and composite checks: notes only (the report does not show what ran, or whether a match passes or fails).
    - The audit command goes through the same "a check must only read" guard as CIS Audit sections.
-6. **Rebuilding wrapped commands.** A PDF report breaks lines at the margin wherever that falls and drops a space that lands on the break. For each copy the reader keeps the visible characters and the white space after each one, with "unknown" at a break of a full line. The report prints the command twice (`Policy Value: cmd:` and `Actual Value: The command '...' returned :`); because the prefixes differ, the breaks fall in different places, and each unknown gap of one copy is answered by the other. A gap that stays unknown means the command is not used as a check. On the real report both copies agreed.
-7. **PCRE to POSIX ERE.** `(?i)` (letters become `[aA]`, ranges get both cases), `\h \s \d \w` and their negations, `\b` (as `(^|[^[:alnum:]_])` or `([^[:alnum:]_]|$)`, which is equivalent for "is there a match"), `\A \z`, lazy quantifiers, `(?:`, and bracket expressions with `\]`, `\-`, `\\` and `\n` placed the way POSIX needs them. Look-around, back-references, `\n` outside a class, `\p{}` and possessive quantifiers return no translation, and the finding keeps the pattern in its notes.
-8. **System-change guard.** The file-write test now ignores quoted text (`--queryformat '... --> ...'` is not a redirect); a program name is also recognised right after `sh -c '` or `eval "`.
-9. **CIS layouts.** Headings without a status are accepted when *Profile Applicability* follows within three lines; labels are accepted without a colon when they are the whole line; in a PDF without any fixed-pitch font, `# command` lines of Audit and Remediation are the commands and such checks need review.
+6. Rebuilding wrapped commands. A PDF report breaks lines at the margin wherever that falls and drops a space that lands on the break. For each copy the reader keeps the visible characters and the white space after each one, with "unknown" at a break of a full line. The report prints the command twice (`Policy Value: cmd:` and `Actual Value: The command '...' returned :`); because the prefixes differ, the breaks fall in different places, and each unknown gap of one copy is answered by the other. A gap that stays unknown means the command is not used as a check. On the real report both copies agreed.
+7. PCRE to POSIX ERE. `(?i)` (letters become `[aA]`, ranges get both cases), `\h \s \d \w` and their negations, `\b` (as `(^|[^[:alnum:]_])` or `([^[:alnum:]_]|$)`, which is equivalent for "is there a match"), `\A \z`, lazy quantifiers, `(?:`, and bracket expressions with `\]`, `\-`, `\\` and `\n` placed the way POSIX needs them. Look-around, back-references, `\n` outside a class, `\p{}` and possessive quantifiers return no translation, and the finding keeps the pattern in its notes.
+8. System-change guard. The file-write test now ignores quoted text (`--queryformat '... --> ...'` is not a redirect); a program name is also recognised right after `sh -c '` or `eval "`.
+9. CIS layouts. Headings without a status are accepted when *Profile Applicability* follows within three lines; labels are accepted without a colon when they are the whole line; in a PDF without any fixed-pitch font, `# command` lines of Audit and Remediation are the commands and such checks need review.
 
 ## Verification
 
@@ -174,11 +174,11 @@ Last updated: 2026-12-15
 ## What was added
 
 1. **Optional detached script signatures, OFF by default** (`SCRIPT.sig`, RSA-SHA256, PKCS#1 v1.5, checked with `openssl dgst -sha256 -verify`). Nothing is checked unless you pass `--require-signature` or the server has `/etc/scriptix/require_signed`; `--prod` alone still only needs the script to match its SHA-256, as in 2.9.5. When on, an unsigned or wrongly signed modifying run is refused. Keys come from `/etc/scriptix/trusted_keys/*.pem` (several allowed = rotation) or `--pubkey`; key files must be root-owned and not group/world-writable. `--allow-unsigned` is an audited legacy override and is ignored under `require_signed`; a present-but-wrong signature is never overridden. `--verify-signature` prints key id, signer and digest. `scriptix apply` checks the signature from outside the script, because an edited script can skip its own checks. Without `openssl` the check fails closed.
-2. **Signing tools and SSH plumbing.** `scriptix-cli keygen | sign | verify-sig`; `ScriptSigner.cs`; `%LOCALAPPDATA%\ScriptIX\signing.json` (key path, signer name, name of the environment variable that holds the password: the password is never stored). The SSH run uploads the signature (`echo B64 > payload.sig`) with the script.
+2. Signing tools and SSH plumbing. `scriptix-cli keygen | sign | verify-sig`; `ScriptSigner.cs`; `%LOCALAPPDATA%\ScriptIX\signing.json` (key path, signer name, name of the environment variable that holds the password: the password is never stored). The SSH run uploads the signature (`echo B64 > payload.sig`) with the script.
 3. **Wall-clock timeout** with a fallback to the tick count when the clock jumps; clearer message ("stopped: it reached the Ns time limit and was killed").
 4. **Verified collection** (`--collect`): up to five destinations, each with its own categories; layout `BASE/[GROUP/]HOST/YYYY/MM/DD/RUN-ID/` with `manifest.json`; copied files are hashed first, uploaded to a staging folder, verified (size, SHA-256, manifest hash) at the collector, then moved into place. Never overwrites; identical repeat = no-op; different/damaged = conflict. Refused when the sender has no SHA-256 tool unless `--collect-allow-unverified` (then labelled `delivered_unverified`). ssh uses `BatchMode=yes StrictHostKeyChecking=yes`; an unknown or changed host key stops the copy. `--collect-run DIR` retries only the failed destinations; exit 6 while something is undelivered; the run's own exit code is unchanged. Audit events `collect_started/ok/failed`, also for aborted runs. `delivery_status.txt` and `delivery_targets.txt` in the run folder. `--preflight` has one row per collector.
 5. **`scriptix collect NAME --to DEST [--include CATS] [--status|--retry|--list]`** in the installed command.
-6. **Windows app.** Results page, **Send copies…**: saved destinations (`%LOCALAPPDATA%\ScriptIX\delivery.json`, no passwords), category tick boxes, a plain-words preview, validation that mirrors the server's, the arguments added to every SSH run, and the last delivery state read from `delivery_status.txt` with a retry command. The server does the copying; the app shows what the server recorded.
+6. Windows app. Results page, **Send copies…**: saved destinations (`%LOCALAPPDATA%\ScriptIX\delivery.json`, no passwords), category tick boxes, a plain-words preview, validation that mirrors the server's, the arguments added to every SSH run, and the last delivery state read from `delivery_status.txt` with a retry command. The server does the copying; the app shows what the server recorded.
 7. `run_id` in `summary_*.json`; `tools/make_release_manifest.py` (version-consistency check plus SHA-256 of every source file); `docs/BUILD.md`; `tests/aix/AIX_VALIDATION_PLAN.md`; `docs/engineering/TEST_REPORT.md`; GUIDE section 18b and help text.
 
 ## How to use it
@@ -199,21 +199,21 @@ See `docs/engineering/TEST_REPORT.md`. Short form: the solution builds with 0 wa
 
 ## Test round fixes (2026-12-15)
 
-1. **Build failure.** `PasteBlock.cs` had unescaped braces in an interpolated string (CS1073); nothing compiled. Fixed.
-2. **Shell injection in `scriptix collect`.** Option values (`--to`, `--include`, `--dir`, `--group`, `--key`, `--port`, `--known-hosts`) were wrapped in plain single quotes and then `eval`'d, so a value containing `'` could run commands as root. They now go through the existing `quoted` helper.
-3. **On / off in Send copies did not update the list.** `DeliveryProfile` now raises change notifications, so the tick box follows the button.
+1. Build failure. `PasteBlock.cs` had unescaped braces in an interpolated string (CS1073); nothing compiled. Fixed.
+2. Shell injection in `scriptix collect`. Option values (`--to`, `--include`, `--dir`, `--group`, `--key`, `--port`, `--known-hosts`) were wrapped in plain single quotes and then `eval`'d, so a value containing `'` could run commands as root. They now go through the existing `quoted` helper.
+3. On / off in Send copies did not update the list. `DeliveryProfile` now raises change notifications, so the tick box follows the button.
 4. **`delivery.json` stored a computed field** (`IsFolder`). It is now left out when saving.
 5. **`scriptix-cli sign` accepted unknown options** silently. It now stops with "unknown option".
 
 ## Windows editions and public repository (2026-12-15)
 
-1. **Installer and portable edition.** `installer/ScriptIX.iss` (Inno Setup 6) and `tools/build-release.ps1` build a self-contained setup and a portable zip; no .NET runtime is needed on the target PC. Verified: silent per-user install, start, uninstall (files, shortcuts and PATH entry removed); portable zip unpacked and started.
-2. **Portable mode.** New `AppPaths` (`src/ScriptIX.Core/Services/AppPaths.cs`): with `portable.txt` next to the exe, settings, logs and working files go to `data\` beside it, falling back to `%LOCALAPPDATA%\ScriptIX` when that folder cannot be written. All ten places that built the settings path now use it. A first version of the change made the normal (installed) mode recurse into itself and crash at start; the installer test caught it before release and it is fixed.
-3. **Servers page layout.** The table had one star-width column, so WPF squeezed every other column until headers, tick boxes and the client drop-down were cut off. The server column now has a fixed width, the other columns are slightly wider, and the table scrolls sideways when the window is narrow.
-4. **Icon.** `ScriptIX.ico` for the app, the command line tool and the installer, drawn in the app's own colors.
-5. **CIS PDF import without prompts.** `CisPdfImporter` documented a fallback for Audit sections whose commands carry no `# `/`$ ` prompt but never implemented it, so the CIS IBM AIX 7.1 Benchmark v2.0.0 yielded 4 checks out of 207. New `Unprompted`: the monospace lines are the command until a prose line announces the result ("should yield the following output"); the monospace lines after it are the expected output; "should yield no output" means empty output, with stderr ignored (`{ CMD\n} 2>/dev/null`) so "does not exist" is not mistaken for output. A single expected line becomes a whole-line ERE with flexible blanks (AIX pads `wc -l`). A check is kept only for exactly one command with a stated result, so a command whose output a person must read never becomes an always-PASS exit-code check. Result: 158 of 207 with a check. Verified: patterns tested in dash against compliant and non-compliant sample outputs; the generated script passes `dash -n`, `bash -n`, `--verify`, and runs (all AIX items skipped on Linux).
-6. **Audit commands that change the system.** Rule 3.1.1.1 of the same PDF printed `# While command below is remediation, ...` followed by `/usr/bin/chuser account_locked='true' ${user}`; the prompt parser took it as the check, so a check-only script would have run `chuser`. Now an English sentence after a prompt sign is not a command, and `ChangesSystem` rejects any audit command that starts a changing program (chuser, chsec, chmod, rm, stopsrc, `no -p`, `sed -i`, package installs, ...) or redirects into a file; the importer reports it as a problem instead. A recommendation with a fix but no usable check now always needs review, so *Tick all safe* can no longer pick a fix that would run without checking first (in the AIX 7.1 PDF this was the `chuser account_locked='true' ${user}` fix of 3.1.1.1).
-7. **Documentation.** New README, `docs/INSTALL.md`, `docs/SCREENSHOTS.md` (19 new screenshots), `docs/FEATURES.md` (the former README body), `CHANGELOG.md`, `SECURITY.md`; `docs/BUILD.md` rewritten; the guide uses the new screenshots and covers the two editions.
+1. Installer and portable edition. `installer/ScriptIX.iss` (Inno Setup 6) and `tools/build-release.ps1` build a self-contained setup and a portable zip; no .NET runtime is needed on the target PC. Verified: silent per-user install, start, uninstall (files, shortcuts and PATH entry removed); portable zip unpacked and started.
+2. Portable mode. New `AppPaths` (`src/ScriptIX.Core/Services/AppPaths.cs`): with `portable.txt` next to the exe, settings, logs and working files go to `data\` beside it, falling back to `%LOCALAPPDATA%\ScriptIX` when that folder cannot be written. All ten places that built the settings path now use it. A first version of the change made the normal (installed) mode recurse into itself and crash at start; the installer test caught it before release and it is fixed.
+3. Servers page layout. The table had one star-width column, so WPF squeezed every other column until headers, tick boxes and the client drop-down were cut off. The server column now has a fixed width, the other columns are slightly wider, and the table scrolls sideways when the window is narrow.
+4. Icon. `ScriptIX.ico` for the app, the command line tool and the installer, drawn in the app's own colors.
+5. CIS PDF import without prompts. `CisPdfImporter` documented a fallback for Audit sections whose commands carry no `# `/`$ ` prompt but never implemented it, so the CIS IBM AIX 7.1 Benchmark v2.0.0 yielded 4 checks out of 207. New `Unprompted`: the monospace lines are the command until a prose line announces the result ("should yield the following output"); the monospace lines after it are the expected output; "should yield no output" means empty output, with stderr ignored (`{ CMD\n} 2>/dev/null`) so "does not exist" is not mistaken for output. A single expected line becomes a whole-line ERE with flexible blanks (AIX pads `wc -l`). A check is kept only for exactly one command with a stated result, so a command whose output a person must read never becomes an always-PASS exit-code check. Result: 158 of 207 with a check. Verified: patterns tested in dash against compliant and non-compliant sample outputs; the generated script passes `dash -n`, `bash -n`, `--verify`, and runs (all AIX items skipped on Linux).
+6. Audit commands that change the system. Rule 3.1.1.1 of the same PDF printed `# While command below is remediation, ...` followed by `/usr/bin/chuser account_locked='true' ${user}`; the prompt parser took it as the check, so a check-only script would have run `chuser`. Now an English sentence after a prompt sign is not a command, and `ChangesSystem` rejects any audit command that starts a changing program (chuser, chsec, chmod, rm, stopsrc, `no -p`, `sed -i`, package installs, ...) or redirects into a file; the importer reports it as a problem instead. A recommendation with a fix but no usable check now always needs review, so *Tick all safe* can no longer pick a fix that would run without checking first (in the AIX 7.1 PDF this was the `chuser account_locked='true' ${user}` fix of 3.1.1.1).
+7. Documentation. New README, `docs/INSTALL.md`, `docs/SCREENSHOTS.md` (19 new screenshots), `docs/FEATURES.md` (the former README body), `CHANGELOG.md`, `SECURITY.md`; `docs/BUILD.md` rewritten; the guide uses the new screenshots and covers the two editions.
 
 ## Files changed
 
@@ -256,7 +256,7 @@ See `docs/engineering/TEST_REPORT.md`. Short form: the solution builds with 0 wa
 
 ## Known limits and next steps
 
-- **Not implemented from the master prompt:** SCAP/OVAL fixtures and evaluator work (section 10), changes to remediation ordering/dependencies (section 9), new snapshot/restore features (section 8; the existing snapshot, rollback and undo tests still pass and were not changed), Windows Credential Manager integration (profiles keep only a key path), a one-click retry button in the app (it copies the command), progress bars per destination while a run is in flight (the status is read afterwards).
+- Not implemented from the master prompt: SCAP/OVAL fixtures and evaluator work (section 10), changes to remediation ordering/dependencies (section 9), new snapshot/restore features (section 8; the existing snapshot, rollback and undo tests still pass and were not changed), Windows Credential Manager integration (profiles keep only a key path), a one-click retry button in the app (it copies the command), progress bars per destination while a run is in flight (the status is read afterwards).
 - **The review's reported hang** could not be reproduced on Linux; if it exists it is more likely in the Windows code that reads SSH output.
 - The header lines of a script run before the signature gate; `scriptix apply` closes that from outside, a hand-run edited script does not protect itself.
 - A repeat delivery tolerates growth of `audit_*` and `run_*` files (they record the delivery itself); every other file must match.
@@ -270,7 +270,7 @@ See `docs/engineering/TEST_REPORT.md`. Short form: the solution builds with 0 wa
 
 ScriptIX 2.9.5 adds the controls an enterprise admin expects before running a script on a production server: an audit trail, a machine-readable run summary, a readiness check, a disk-space gate, an integrity check in `--prod`, and change-ticket tracking. All 24 shell tests pass on dash and bash. This round started with research on what admins expect of hardening and compliance tools (sources at the end of this section). The C# was not compiled in the build environment (no .NET SDK), so build and click through the app on Windows before release.
 
-| Change | Why it matters | Where |
+| Change | Reason | Where |
 | --- | --- | --- |
 | Audit trail (`audit_*.txt` plus syslog) | Who ran what, on which host, under which ticket, with which script, and how it ended | `runtime.sh` |
 | `summary_*.json` | A pipeline or ticket system reads the result without parsing the log | `runtime.sh` |
@@ -317,40 +317,40 @@ ScriptIX 2.9.5 adds the controls an enterprise admin expects before running a sc
 
 Each step gives the app way first, then the command-line way.
 
-1. **Check the server and the script first.**
+1. Check the server and the script first.
     - App: **Script** tab, **Run over SSH...**, type `--preflight` in **Run args**.
     - Command line: `sh scriptix_apply.sh --preflight`
-2. **Preview.**
+2. Preview.
     - App: **Copy ready to paste** (it previews with `--dry-run`).
     - Command line: `sh scriptix_apply.sh --dry-run`
-3. **Run on production with a ticket.**
+3. Run on production with a ticket.
     - App: **Run over SSH...**, Run args `--ticket CHG0012345`; add `--rollback health` if wanted.
     - Command line: `sh scriptix_apply.sh --prod --ticket CHG0012345` (with `-y` also `--confirm-host HOSTNAME`)
-4. **Read the result.**
+4. Read the result.
     - App: open the output folder shown at the end; `history_*.txt` is the readable report.
     - Command line: `cat summary_*.json`, `cat audit_*.txt`; exit code 0 passed, 1 failed, 3 refused, 4 interrupted, 5 rolled back.
-5. **Keep audit events out of syslog (rare).**
+5. Keep audit events out of syslog (rare).
     - App: add `--no-syslog` to **Run args**.
     - Command line: `sh scriptix_apply.sh --no-syslog`
-6. **Investigate a problem.**
+6. Investigate a problem.
     - App: **Run over SSH...**, Run args `--debug`; send `debug_*.txt` and `run_*.txt` from the output folder.
     - Command line: `sh scriptix_apply.sh --debug`, then `cat debug_*.txt`.
-7. **Use the new commands from a package.**
+7. Use the new commands from a package.
     - App: **Script** tab, **Packages...** builds the package; **Servers** area, **Run over SSH...** with Run args `--ticket CHG0012345`.
     - Command line (on the server): `scriptix preflight`, `scriptix scan --ticket CHG0012345`, `scriptix audit`, `scriptix summary`.
-8. **Send the reports to a collector server.**
+8. Send the reports to a collector server.
     - App: **Run over SSH...**, Run args `--ship backup@collector:/reports` (the server needs ssh key login to the collector; add `--ship-when fail` to send only failures).
     - Command line: `sh scriptix_apply.sh --ship backup@collector:/reports`, or from the package `scriptix scan --ship backup@collector:/reports`, `scriptix ssh -f servers.txt --ship backup@collector:/reports`, later `scriptix ship backup@collector:/reports`.
-9. **Accept a risk for a limited time.**
+9. Accept a risk for a limited time.
     - App: not available yet; edit `/etc/scriptix/exceptions.conf` on the server or use the command.
     - Command line: `scriptix exceptions add RULE-ID --until 2027-03-31 --reason "legacy app needs it" --ticket CHG0012345`, then `scriptix exceptions list`.
-10. **Limit changes to the change window.**
+10. Limit changes to the change window.
     - App: **Run over SSH...**, Run args `--window 22:00-04:00`.
     - Command line: `sh scriptix_apply.sh --prod --window 22:00-04:00`
-11. **Roll out to many servers safely.**
+11. Roll out to many servers safely.
     - App: **Servers** area, tick the servers, **Run over SSH...** (it stops at the first failed server).
     - Command line: `scriptix ssh --apply NAME -f servers.txt --ticket CHG0012345` (add `--continue-on-fail` to go on after a failure).
-12. **Run the new tests.**
+12. Run the new tests.
     - App: none.
     - Command line: from `tests/shell`, `python3 t19_enterprise_controls.py` and `python3 t20_diagnosability.py` and `python3 t21_package_command.py`, `python3 t22_exceptions_window.py` and `python3 t23_fleet_and_exceptions_cmd.py`, `python3 t24_ship_reports.py` and `python3 t25_ship_command.py`.
 
@@ -406,18 +406,18 @@ Sources for the research: Netwrix, [server hardening policy](https://netwrix.com
 
 ## Known limits and next steps
 
-**Limits**
+### Limits
 
-- **Not compiled.** Run `build.bat` and open the Script tab and the Help page before release.
-- **Piped scripts.** `--prod` cannot check integrity of a script piped into `sh`; it warns. Use the saved file for production.
-- **Stale packages.** The files in `packages/` are old 2.6.1 builds and do NOT have these features. Only the app can rebuild them (no .NET SDK was available here). In the app: **Script > Packages...**, or `scriptix-cli package`, then replace the files in `packages/` and `SHA256SUMS`.
+- Not compiled. Run `build.bat` and open the Script tab and the Help page before release.
+- Piped scripts. `--prod` cannot check integrity of a script piped into `sh`; it warns. Use the saved file for production.
+- Stale packages. The files in `packages/` are old 2.6.1 builds and do NOT have these features. Only the app can rebuild them (no .NET SDK was available here). In the app: **Script > Packages...**, or `scriptix-cli package`, then replace the files in `packages/` and `SHA256SUMS`.
 - **Shipping needs ssh key login** from the server (or the admin machine for `ssh` scans) to the collector; there is no password question by design. The first connection to a collector must have been accepted once by hand (host key). Shipping is tested with a fake local ssh and scp, not a real network. The app has no collector field yet; use Run args.
-- **Exceptions in the app.** The app has no screen for exceptions yet; use the command or the file. The rollout stop is tested with a fake local ssh, not a real network.
-- **ssh readiness.** `scriptix ssh` has no remote `--preflight` yet; run `scriptix preflight` on the server.
-- **Old exports.** Scripts exported earlier keep their old runtime.
-- **No app checkbox.** Ticket and preflight are run arguments, not buttons.
+- Exceptions in the app. The app has no screen for exceptions yet; use the command or the file. The rollout stop is tested with a fake local ssh, not a real network.
+- ssh readiness. `scriptix ssh` has no remote `--preflight` yet; run `scriptix preflight` on the server.
+- Old exports. Scripts exported earlier keep their old runtime.
+- No app checkbox. Ticket and preflight are run arguments, not buttons.
 
-**Next steps**
+### Next steps
 
 - [ ] Build on Windows and open every tab.
 - [ ] Run `--preflight` and a `--prod --ticket` run on a test server and read `audit_*.txt` and your syslog.
@@ -432,7 +432,7 @@ Sources for the research: Netwrix, [server hardening policy](https://netwrix.com
 
 ScriptIX 2.9.4 no longer crashes on the Backup & Recovery tab, reports a failed startup honestly, and shows live progress for every command it runs. All 17 shell tests pass on dash and bash. The C# was not compiled in the build environment (no .NET SDK was reachable), so build and click through the app on Windows before release.
 
-| Change | Why it matters | Where |
+| Change | Reason | Where |
 | --- | --- | --- |
 | Crash fix: `ScriptPreview` binding set to `Mode=OneWay` | The app threw this error on first layout of the main window | `BackupView.xaml` |
 | Startup failure handling | A failed start no longer pretends "the app is still open" | `App.xaml.cs` |
@@ -487,7 +487,7 @@ Generated scripts now show each command start, keep proving it is alive while it
 
 **The problem.** `run_cmd` ran each command in the background with its output captured to a file and printed nothing until it finished. A 60-second command looked the same as a hung one.
 
-**What you see.**
+#### What you see
 
 ```text
 === [3/3] DEMO-1.3
@@ -508,12 +508,12 @@ $ sleep 12
 
 **Where it goes.** Heartbeats are screen only; the log keeps the start and end lines, so it does not fill with progress noise. Heartbeat output passes through the same secret redaction as command output.
 
-**Other phases.**
+#### Other phases
 
 - The snapshot step prints the path it is reading and a count every 250 files.
 - The standalone backup script prints a timestamped line for each phase: archive, checksum, verify, diff, restore.
 
-**Controls.**
+#### Controls
 
 | Control | Effect |
 | --- | --- |
@@ -529,25 +529,25 @@ $ sleep 12
 
 Each step gives the app way first, then the command-line way.
 
-1. **Build and open the app.**
+1. Build and open the app.
     - App: double-click `run.bat` (builds if needed, then starts ScriptIX). Open the **Backup & Recovery** tab; it should load with no error dialog.
     - Command line: `build.bat`, then `dist\ScriptIX.exe`. Needs the .NET 8 SDK or newer.
-2. **Generate a script with live progress.** Progress is on by default.
+2. Generate a script with live progress. Progress is on by default.
     - App: **Rules** tab, tick rules, then the **Script** tab.
     - Command line: `scriptix-cli generate INPUT --out DIR`. Add `--no-verbose` to bake progress off.
-3. **Run it on a server.**
+3. Run it on a server.
     - App: **Copy ready to paste** into your SSH session, or **Run over SSH...** on the Servers area.
     - Command line: `sh scriptix_apply.sh --dry-run` first, then `sh scriptix_apply.sh`.
-4. **Switch progress off or on for one run.**
+4. Switch progress off or on for one run.
     - App: type `--quiet` or `--verbose` in the **Run args** box of the SSH panel.
     - Command line: `sh scriptix_apply.sh -q` or `sh scriptix_apply.sh -v`.
-5. **Change the heartbeat interval.**
+5. Change the heartbeat interval.
     - App: no control for this; it is an environment setting.
     - Command line: `SX_HEARTBEAT=2 sh scriptix_apply.sh` (whole seconds).
-6. **Create a configuration backup.**
+6. Create a configuration backup.
     - App: **Backup & Recovery** tab, choose categories and paths, then **Create backup kit...** or **Save script only...**.
     - Command line: `sh scriptix-backup.sh backup`, then `verify`, `diff` or `restore` with the snapshot folder.
-7. **Run the regression tests.**
+7. Run the regression tests.
     - App: none.
     - Command line: from `tests/shell`, `python3 t16_xaml_twoway_readonly.py` and `python3 t17_verbose_progress.py`, or loop over every `t*.py`.
 
@@ -566,7 +566,7 @@ All 17 shell tests pass: the 14 that shipped with 2.9.4 plus three new ones. The
 | `t10`, `t11` | Backup workspace and runtime still pass with the new phase lines |
 | `t1` to `t9`, `t12` to `t15` | Unchanged and passing |
 
-**Other checks.**
+#### Other checks
 
 - Every XAML binding name matches a real property (script cross-check).
 - Tab indices match the order of the tabs in `MainWindow.xaml`.
@@ -604,17 +604,17 @@ Fourteen files changed and three were added; nothing was removed. Paths are unde
 
 The C# and XAML changes are small and were checked by reading, but only a Windows build can confirm them.
 
-**Limits**
+#### Limits
 
-- **Not compiled.** Run `build.bat` and open the Backup & Recovery tab before release.
-- **Shells tested.** dash and bash only. AIX ksh88, busybox ash and Solaris sh were not run; the new code uses only constructs the existing runtime already relies on (`kill -0`, `wc -c`, `tail -1`, integer `sleep`).
-- **Heartbeat timing.** Lines appear roughly every 5 s, not on exact boundaries; elapsed time is read from the clock each time.
-- **Interval setting.** Only the environment variable `SX_HEARTBEAT` changes it; there is no app control.
-- **Server package.** The `scriptix` wrapper uses `-v` to mean "full" and still ignores `--verbose`. It runs generated scripts, so those scripts show progress unless run with its `--quiet`.
-- **Stale packages.** `packages/` still holds the 2.6.1 `.deb` and `.rpm` builds; rebuild them before release.
-- **Old exports.** Scripts exported earlier keep their old runtime.
+- Not compiled. Run `build.bat` and open the Backup & Recovery tab before release.
+- Shells tested. dash and bash only. AIX ksh88, busybox ash and Solaris sh were not run; the new code uses only constructs the existing runtime already relies on (`kill -0`, `wc -c`, `tail -1`, integer `sleep`).
+- Heartbeat timing. Lines appear roughly every 5 s, not on exact boundaries; elapsed time is read from the clock each time.
+- Interval setting. Only the environment variable `SX_HEARTBEAT` changes it; there is no app control.
+- Server package. The `scriptix` wrapper uses `-v` to mean "full" and still ignores `--verbose`. It runs generated scripts, so those scripts show progress unless run with its `--quiet`.
+- Stale packages. `packages/` still holds the 2.6.1 `.deb` and `.rpm` builds; rebuild them before release.
+- Old exports. Scripts exported earlier keep their old runtime.
 
-**Next steps**
+#### Next steps
 
 - [ ] Build on Windows and open every tab, Backup & Recovery first.
 - [ ] Generate one script and run it with `--dry-run`, then on a test server, to see the progress lines in a real SSH session.

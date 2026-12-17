@@ -27,8 +27,8 @@
 </p>
 
 > [!IMPORTANT]
-> **This is the free, open-source edition of ScriptIX, frozen at 2.10.0. It will not receive further updates.**
-> All new versions, new features, fixes and support are part of **ScriptIX Pro**, the paid edition. [What ScriptIX Pro includes and how to get it](#scriptix-pro).
+> This is the free, open-source edition of ScriptIX, frozen at 2.10.0. It will not receive further updates.
+> All new versions, new features, fixes and support are part of ScriptIX Pro, the paid edition. [What ScriptIX Pro includes and how to get it](#scriptix-pro).
 
 <p align="center">
   <img src="docs/images/rules.png" width="860" alt="ScriptIX application, Rules page">
@@ -38,9 +38,9 @@ ScriptIX turns the commands you would type by hand, a CIS benchmark, a complianc
 
 Every generated script verifies its own integrity, previews changes, asks before it acts, snapshots the configuration, logs each command and rolls back on failure.
 
-### Why ScriptIX
+## Why ScriptIX
 
-Most automation tools assume a modern Linux target: Python on the server, an agent, or bash. AIX estates, older UNIX systems and locked-down production servers often have none of these, and change control there needs evidence, approvals and a way back. ScriptIX is built for that environment.
+Most automation tools assume a modern Linux target: Python on the server, an agent, or bash. AIX estates, older UNIX systems and locked-down production servers often have none of these, and change control there needs evidence, approvals and a way back. ScriptIX was written for those servers.
 
 | | ScriptIX | Agent-based or Python-based tools |
 |---|---|---|
@@ -50,11 +50,11 @@ Most automation tools assume a modern Linux target: Python on the server, an age
 | Change control | Snapshot and automatic rollback, signatures, four-eyes approval, change windows, tickets, audit trail | Varies; usually built separately |
 | Compliance evidence | CIS PDF and SCAP import, OVAL without `oscap`, reports in PDF, Word, Excel, XCCDF and ARF | Separate scanner and reporting tools |
 
-ScriptIX works alongside configuration-management tools: they manage the systems they can reach, and ScriptIX covers the rest with the same discipline.
+ScriptIX does not replace configuration-management tools. Use them on the servers they can reach, and ScriptIX on the ones they cannot.
 
 ## ScriptIX Pro
 
-**ScriptIX Pro is the paid, commercial edition of ScriptIX.** This repository holds the free open-source edition, frozen at 2.10.0: it stays available under the Apache-2.0 licence, but it gets no new releases, features or fixes. Everything from here on is developed for ScriptIX Pro.
+ScriptIX Pro is the paid, commercial edition of ScriptIX. This repository holds the free open-source edition, frozen at 2.10.0: it stays available under the Apache-2.0 licence, but it gets no new releases, features or fixes. Everything from here on is developed for ScriptIX Pro.
 
 | | ScriptIX (open source) | ScriptIX Pro (paid) |
 |---|---|---|
@@ -67,7 +67,7 @@ ScriptIX works alongside configuration-management tools: they manage the systems
 | AIX validation | Not validated on real AIX | Validation on the AIX levels you run |
 | Custom rules and profiles | Do it yourself | Available on request |
 
-**How to get ScriptIX Pro:** write to the maintainer at the address under [Updates and support](SUPPORT.md#updates-and-support). Say which platforms you run, roughly how many servers, and what you need. Pricing depends on the size of the fleet and the level of support, and is quoted on request.
+To get ScriptIX Pro, write to the maintainer at the address under [Updates and support](SUPPORT.md#updates-and-support). Say which platforms you run, roughly how many servers, and what you need. Pricing depends on the size of the fleet and the level of support, and is quoted on request.
 
 ## Contents
 
@@ -104,36 +104,36 @@ ScriptIX has two components that share one script engine, so a result is identic
 | `scriptix-cli` | Windows, Linux, macOS | The same engine for automation and pipelines: generate, sign, approve, patch, report, dashboard. |
 | `scriptix` package (`.deb`, `.rpm`, AIX `.rpm`, installp) | Linux and AIX servers | On-host command in the style of OpenSCAP: scan, apply, undo, schedule, and run on other servers over SSH. |
 
-**Script generation**
+### Script generation
 - One command per line, with optional expectations (`## expect:`, `## expect-regex:`, `## expect-rc:`), OS filters and time limits.
 - Apply, check-only and undo scripts from one list.
 - Strict portability modes (AIX Strict, MAX Compatibility) that reject constructs the named target would not run.
 - Idempotent helpers that back up before changing: `setcfg` (validates `sshd -t`), `sysctl_set`, `fperm`, `fowner`, `line_add`, `line_del`, `svc_disable`, `aix_chsec`, `aix_chuser`, `aix_no`.
 - Built-in options on every script: `--selftest`, `--verify`, `--dry-run`, `--preflight`, `--only`, `--skip`, `--timeout`, `--ticket`, `--undo`.
 
-**Execution**
+### Execution
 - SSH with OpenSSH or PuTTY: keys, sudo, jump hosts (including an HMC), per-server options and five copy methods.
 - Server groups, staged rollouts that stop at the first failure, and side-by-side results per server.
 - Offline delivery: a self-verifying hand-off folder, paste-in blocks for consoles (HMC, iDRAC, iLO, serial) or a one-time download from the workstation.
 
-**Compliance**
+### Compliance
 - CIS benchmark PDFs in any layout, Tenable Nessus and Security Center reports (PDF, `.nessus`, CSV), XCCDF, OVAL and SCAP data streams with profiles and tailoring.
 - OVAL compiled to `awk`: targets need neither `oscap` nor bash. Results match `oscap` 1.3.9 on the SCAP Security Guide content tested.
 - Remediate failures only, compare two scans, and record exceptions with an owner, reason and expiry date.
 
-**Production safety**
+### Production safety
 - Mandatory verified configuration snapshot before any change, automatic rollback on a failed command or health check, and an optional keep-or-revert window.
 - Production mode with host confirmation, change tickets and windows, a disk-space gate, one run at a time per server, SHA-256 integrity checks, optional RSA signatures, and an audit trail forwarded to syslog.
 - Four-eyes approval: a second person approves the exact script, for a ticket and a limited time, with their own key. Servers that require approval refuse anything else, and the policy cannot be overridden from the command line.
 
-**Patching**
+### Patching
 - Patch kits for AIX (technology levels and service packs, interim fixes, an `alt_disk_copy` clone as the way back) and Linux (`dnf`, `yum`, `apt`, `zypper`; security-only or all updates).
 - Read-only preview of what is pending, prechecks that stop the run, verification afterwards, a reboot decision, undo where the platform supports it, and a runbook for rolling out in waves.
 
-**Fleet visibility**
+### Fleet visibility
 - A fleet compliance dashboard built from collected results: score per server, trend, what changed since the previous run, the most common failures and servers not scanned recently. One self-contained HTML file, with JSON for other tools and a threshold for scheduled jobs.
 
-**Reporting and evidence**
+### Reporting and evidence
 - Export to PDF, Word, Excel, HTML, Markdown, CSV, JSON, XCCDF and ARF with your organization's details and logo.
 - Verified copies of each run delivered to up to five collectors; a machine-readable summary per run.
 
@@ -170,9 +170,9 @@ Support differs by platform; see the [support matrix](docs/FEATURES.md#where-it-
 
 ## Getting started
 
-1. **Select rules.** On the **Rules** page, open a CIS PDF, a scan report, SCAP content or a CSV/JSON rule file, or load the examples. Rules classified as risky are never selected automatically.
-2. **Create the script.** Select **Create script** to produce the apply script and, optionally, a check-only script, each with its SHA-256.
-3. **Run it** over SSH on one or more servers, by pasting it into an existing session, or offline.
+1. Select rules. On the **Rules** page, open a CIS PDF, a scan report, SCAP content or a CSV/JSON rule file, or load the examples. Rules classified as risky are never selected automatically.
+2. Create the script. Select **Create script** to produce the apply script and, optionally, a check-only script, each with its SHA-256.
+3. Run it over SSH on one or more servers, by pasting it into an existing session, or offline.
 
    ```sh
    sh scriptix_apply.sh --verify     # integrity check
@@ -180,8 +180,8 @@ Support differs by platform; see the [support matrix](docs/FEATURES.md#where-it-
    sh scriptix_apply.sh              # confirm, snapshot, apply
    ```
 
-4. **Review results** on the **Results** page, record exceptions, and build a script for the failures only.
-5. **Export a report** in the format your auditors require.
+4. Review the results on the **Results** page, record exceptions, and build a script for the failures only.
+5. Export a report in the format your auditors require.
 
 The [user guide](docs/GUIDE.md) walks through each workflow with screenshots; it is also available in the application under **Help**.
 

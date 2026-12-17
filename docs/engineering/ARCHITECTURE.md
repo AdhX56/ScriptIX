@@ -44,13 +44,13 @@ ScriptIX has two halves that meet in one artifact: a generated POSIX `sh` script
 
 These rules hold in every release. The test suites enforce most of them; reviewers enforce the rest.
 
-1. **Checks never change the server.** Only an apply, undo or restore run modifies anything.
-2. **Every modifying run is recoverable.** It takes and verifies a configuration snapshot before the first change and rolls back on failure. Skipping the snapshot requires two explicit confirmations on the target; `-y` cannot bypass them.
-3. **Security controls never cause unexpected failures.** Signing is off until enabled (`--require-signature` or `/etc/scriptix/require_signed`); an unreachable collector never changes a run's exit code. With `--prod`, a script that no longer matches its SHA-256 is refused.
-4. **Portability.** Server-side code is POSIX `sh` that runs on AIX `ksh88` (enforced by `t5`, `t6`, `t7`, `t9`).
-5. **Evidence integrity.** Delivered evidence is never overwritten; unknown SSH host keys are never accepted silently.
-6. **No secret exposure.** No secrets on command lines, in logs or in reports; user values are single-quoted in scripts; CSV output is protected against formula injection.
-7. **Honest results.** A check that could not run is reported as not run, never as passed.
+1. Checks never change the server. Only an apply, undo or restore run modifies anything.
+2. Every modifying run is recoverable. It takes and verifies a configuration snapshot before the first change and rolls back on failure. Skipping the snapshot requires two explicit confirmations on the target; `-y` cannot bypass them.
+3. Security controls never cause unexpected failures. Signing is off until enabled (`--require-signature` or `/etc/scriptix/require_signed`); an unreachable collector never changes a run's exit code. With `--prod`, a script that no longer matches its SHA-256 is refused.
+4. Portability. Server-side code is POSIX `sh` that runs on AIX `ksh88` (enforced by `t5`, `t6`, `t7`, `t9`).
+5. Evidence integrity. Delivered evidence is never overwritten; unknown SSH host keys are never accepted silently.
+6. No secret exposure. No secrets on command lines, in logs or in reports; user values are single-quoted in scripts; CSV output is protected against formula injection.
+7. Honest results. A check that could not run is reported as not run, never as passed.
 
 ## Feature map
 

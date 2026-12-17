@@ -36,22 +36,22 @@ Nothing here is claimed production-ready.
 
 ## 3. Design rules (what always holds)
 
-1. **Security never makes a run fail by default.** Script signing is OFF unless you turn it on. A collector that is down never changes a run's exit code.
-2. **The one default refusal:** with `--prod`, a script that no longer matches the SHA-256 stored in it is refused (exit 3, nothing changed). This detects edits and damage.
+1. Security never makes a run fail by default. Script signing is OFF unless you turn it on. A collector that is down never changes a run's exit code.
+2. The one default refusal: with `--prod`, a script that no longer matches the SHA-256 stored in it is refused (exit 3, nothing changed). This detects edits and damage.
 3. **Every modifying run takes a configuration snapshot first** and rolls back automatically on failure (modes below). Opting out needs typing `YES` twice on the server's terminal; `-y` cannot bypass it.
-4. **Originals are never deleted by delivery.** `--ship` and `--collect` copy; the run folder stays.
-5. **Delivered evidence is never overwritten.**
+4. Originals are never deleted by delivery. `--ship` and `--collect` copy; the run folder stays.
+5. Delivered evidence is never overwritten.
 6. **Unknown ssh host keys are never accepted automatically** for `--collect`.
-7. **No secrets on command lines or in logs.** Signing passwords come from an environment variable name, never a value. Destination profiles hold no passwords.
+7. No secrets on command lines or in logs. Signing passwords come from an environment variable name, never a value. Destination profiles hold no passwords.
 8. A check that cannot be done is reported as not done; it is never counted as passed.
 
 ## 4. Installing and building
 
-- **Build the app:** Windows 10/11, .NET 8 SDK: `dotnet build ScriptIX.sln -c Release` (details and publish: `docs/BUILD.md`). `TreatWarningsAsErrors` is on in Core.
-- **Run the script tests:** Linux/WSL with `python3`, `dash`, `bash`, `openssl`; root for `t30`:
+- Build the app: Windows 10/11, .NET 8 SDK: `dotnet build ScriptIX.sln -c Release` (details and publish: `docs/BUILD.md`). `TreatWarningsAsErrors` is on in Core.
+- Run the script tests: Linux/WSL with `python3`, `dash`, `bash`, `openssl`; root for `t30`:
   `cd tests/shell && for t in t*.py; do python3 $t || echo FAILED $t; done`
-- **Install `scriptix` on a server:** from a package made by the app or `scriptix-cli package` (`--type deb,rpm,aixrpm,aix`). Files: command, scripts in `/usr/share/scriptix/scripts`, state in `/var/lib/scriptix` (runs in `/var/lib/scriptix/runs/NAME/`).
-- **No install at all:** copy one script and run `sh SCRIPT`. Servers with no network path from the PC: `scriptix-cli handoff` (folder to carry) or `scriptix-cli serve`.
+- Install `scriptix` on a server: from a package made by the app or `scriptix-cli package` (`--type deb,rpm,aixrpm,aix`). Files: command, scripts in `/usr/share/scriptix/scripts`, state in `/var/lib/scriptix` (runs in `/var/lib/scriptix/runs/NAME/`).
+- No install at all: copy one script and run `sh SCRIPT`. Servers with no network path from the PC: `scriptix-cli handoff` (folder to carry) or `scriptix-cli serve`.
 
 ## 5. The app, page by page
 
@@ -118,7 +118,7 @@ Run `scriptix` with no arguments for the full text.
 
 **Turn it on** either per run (`--require-signature`) or for a whole server (create the file `/etc/scriptix/require_signed`; then every modifying run needs a valid signature and `--allow-unsigned` is ignored).
 
-**Make keys and sign (on the PC):**
+### Make keys and sign (on the PC)
 `scriptix-cli keygen --out DIR --name corp [--password-env VAR]` → `corp.key` (private, keep safe) and `corp.pem` (public).
 `scriptix-cli sign SCRIPT.sh --key corp.key [--signer NAME] [--password-env VAR]` → `SCRIPT.sh.sig`. Sign **last**: any later change breaks it.
 `scriptix-cli verify-sig SCRIPT.sh --pub corp.pem`.
@@ -135,7 +135,7 @@ App: create `%LOCALAPPDATA%\ScriptIX\signing.json` with `KeyPath`, `Signer`, `Pa
 
 **Turn it on** per run (`--require-approval`) or for a whole server (create `/etc/scriptix/require_approval`, owned by root). Under the server policy nothing on the command line can turn it off, and `--approver-keys` is ignored. Approval always requires the author's signature as well (section 8), so `--allow-unsigned` has no effect.
 
-**Approve (on the approver's PC or automation host):**
+### Approve (on the approver's PC or automation host)
 `scriptix-cli approve SCRIPT.sh --key approver.key --ticket CHG0042 [--approver NAME] [--valid 8h] [--password-env VAR]` → `SCRIPT.sh.approval`.
 `--valid` is 1 minute to 90 days (`90m`, `8h`, `3d`); the default is 8 hours. The command refuses a key that signed the script.
 `scriptix-cli verify-approval SCRIPT.sh --pub approver.pem` checks it as a server would.
